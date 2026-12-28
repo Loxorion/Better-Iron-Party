@@ -10,7 +10,7 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
-import net.runelite.api.widgets.WidgetInfo;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.party.*;
@@ -180,7 +180,7 @@ public class IronPartyPlugin extends Plugin
 		{
 			startTake(e.getMenuEntry());
 		}
-		if (active() && e.getWidgetId() == WidgetInfo.INVENTORY.getId()
+		if (active() && e.getWidgetId() == InterfaceID.Inventory.ITEMS
 			&& "Drop".equalsIgnoreCase(e.getMenuOption()) && e.getItemId() > 0
 			&& isIron())
 		{

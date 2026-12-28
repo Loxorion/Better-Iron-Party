@@ -4,7 +4,7 @@ import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
 import net.runelite.api.vars.AccountType;
-import net.runelite.api.widgets.WidgetInfo;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.party.*;
 import net.runelite.client.party.events.UserPart;
@@ -76,7 +76,7 @@ public class IronPartyPluginTest
 	{
 		MenuOptionClicked click = mock(MenuOptionClicked.class);
 		when(click.getMenuOption()).thenReturn("Drop");
-		when(click.getWidgetId()).thenReturn(WidgetInfo.INVENTORY.getId());
+		when(click.getWidgetId()).thenReturn(InterfaceID.Inventory.ITEMS);
 		when(click.getItemId()).thenReturn(385);
 		plugin.onMenuOptionClicked(click);
 		plugin.onItemSpawned(new ItemSpawned(tile, item));
