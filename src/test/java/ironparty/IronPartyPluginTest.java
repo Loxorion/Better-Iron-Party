@@ -1,0 +1,323 @@
+package ironparty;
+
+import net.runelite.api.*;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.*;
+import net.runelite.api.vars.AccountType;
+import net.runelite.api.widgets.WidgetInfo;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.client.party.*;
+import net.runelite.client.party.events.UserPart;
+import net.runelite.client.ui.overlay.OverlayManager;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.MockitoJUnitRunner;
+
+import static org.mockito.Mockito.*;
+
+@RunWith(MockitoJUnitRunner.Silent.class)
+public class IronPartyPluginTest
+{
+	@Mock IronPartyConfig config;
+	@Mock IronHistory history;
+	@Mock Client client;
+	@Mock ClientThread thread;
+	@Mock PartyService party;
+	@Mock WSClient ws;
+	@Mock OverlayManager overlays;
+	@Mock WorldView view;
+	@Mock Player player;
+	@Mock Tile tile;
+	@Mock TileItem item;
+	@Mock MenuEntry take;
+	@Mock PartyMember local;
+	@InjectMocks IronPartyPlugin plugin;
+
+	@Before
+	public void setup()
+	{
+		doAnswer(call -> {
+			((Runnable) call.getArgument(0)).run();
+			return null;
+		}).when(thread).invokeLater(any(Runnable.class));
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(client.getWorld()).thenReturn(490);
+		when(client.getTopLevelWorldView()).thenReturn(view);
+		when(client.getLocalPlayer()).thenReturn(player);
+		when(client.getAccountType()).thenReturn(AccountType.IRONMAN);
+		when(party.isInParty()).thenReturn(true);
+		when(party.getLocalMember()).thenReturn(local);
+		when(local.getMemberId()).thenReturn(1L);
+		when(party.getPartyId()).thenReturn(10L);
+		when(view.getBaseX()).thenReturn(1000);
+		when(view.getBaseY()).thenReturn(2000);
+		when(take.getType()).thenReturn(MenuAction.GROUND_ITEM_THIRD_OPTION);
+		when(take.getOption()).thenReturn("Take");
+		when(take.getIdentifier()).thenReturn(385);
+		when(take.getTarget()).thenReturn("Shark");
+		when(take.getParam0()).thenReturn(5);
+		when(take.getParam1()).thenReturn(7);
+		when(item.getId()).thenReturn(385);
+		when(item.getOwnership()).thenReturn(TileItem.OWNERSHIP_SELF);
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(1005, 2007, 0));
+		when(tile.getWorldLocation()).thenReturn(new WorldPoint(1005, 2007, 0));
+		when(config.menu()).thenReturn(true);
+		when(config.protect()).thenReturn(true);
+		when(config.shift()).thenReturn(true);
+		when(config.iron()).thenReturn(true);
+		plugin.startUp();
+		plugin.onGameTick(new GameTick());
+	}
+
+	private void drop()
+	{
+		MenuOptionClicked click = mock(MenuOptionClicked.class);
+		when(click.getMenuOption()).thenReturn("Drop");
+		when(click.getWidgetId()).thenReturn(WidgetInfo.INVENTORY.getId());
+		when(click.getItemId()).thenReturn(385);
+		plugin.onMenuOptionClicked(click);
+		plugin.onItemSpawned(new ItemSpawned(tile, item));
+	}
+
+	private void receive(long id, String name)
+	{
+		PartyMember member = mock(PartyMember.class);
+		when(member.getDisplayName()).thenReturn(name);
+		when(party.getMemberById(id)).thenReturn(member);
+		IronPartyDrop msg = new IronPartyDrop(490, 1005, 2007, 0, 385, false);
+		msg.dropId = 12345L;
+		msg.setMemberId(id);
+		plugin.onIronPartyDrop(msg);
+	}
+
+	private void menu()
+	{
+		MenuOpened menu = new MenuOpened();
+		menu.setMenuEntries(new MenuEntry[]{take});
+		plugin.onMenuOpened(menu);
+	}
+
+	@Test
+	public void sendsOnlyAfterOwnSpawnAndReportsRemoval()
+	{
+		plugin.onItemSpawned(new ItemSpawned(tile, item));
+		verify(party, never()).send(any());
+		drop();
+		verify(party).send(argThat((IronPartyDrop d) -> d.itemId == 385 && d.x == 1005 && d.y == 2007 && !d.removed));
+		plugin.onItemDespawned(new ItemDespawned(tile, item));
+		verify(party).send(argThat((IronPartyDrop d) -> d.removed));
+	}
+
+	@Test
+	public void normalAndUnrelatedItemsAreIgnored()
+	{
+		when(client.getAccountType()).thenReturn(AccountType.NORMAL);
+		drop();
+		when(client.getAccountType()).thenReturn(AccountType.GROUP_IRONMAN);
+		when(item.getOwnership()).thenReturn(TileItem.OWNERSHIP_OTHER);
+		drop();
+		verify(party, never()).send(any());
+	}
+
+	@Test
+	public void mainSeesIronNamesAndDepartures()
+	{
+		when(client.getAccountType()).thenReturn(AccountType.NORMAL);
+		receive(2, "Ali");
+		receive(3, "Ben");
+		menu();
+		verify(take).setTarget(contains("Ali, Ben"));
+		plugin.onUserPart(new UserPart(2));
+		menu();
+		verify(take).setTarget(contains("[Iron: Ben]"));
+	}
+
+	@Test
+	public void rejectsUnknownMembersOtherWorldsAndExpiredDrops()
+	{
+		IronPartyDrop msg = new IronPartyDrop(490, 1005, 2007, 0, 385, false);
+		msg.setMemberId(8);
+		plugin.onIronPartyDrop(msg);
+		menu();
+		receive(2, "Ali");
+		msg.world = 492;
+		msg.setMemberId(2);
+		when(client.getWorld()).thenReturn(491);
+		GameStateChanged hop = new GameStateChanged();
+		hop.setGameState(GameState.HOPPING);
+		plugin.onGameStateChanged(hop);
+		plugin.onIronPartyDrop(msg);
+		menu();
+		when(client.getWorld()).thenReturn(490);
+		receive(2, "Ali");
+		when(client.getTickCount()).thenReturn(301);
+		plugin.onGameTick(new GameTick());
+		menu();
+		verify(take, never()).setTarget(anyString());
+	}
+
+	@Test
+	public void filtersOtherTilesItemsAndParties()
+	{
+		receive(2, "Ali");
+		when(take.getIdentifier()).thenReturn(386);
+		menu();
+		when(take.getIdentifier()).thenReturn(385);
+		when(take.getParam0()).thenReturn(6);
+		menu();
+		when(take.getParam0()).thenReturn(5);
+		when(party.getPartyId()).thenReturn(11L);
+		plugin.onGameTick(new GameTick());
+		menu();
+		verify(take, never()).setTarget(anyString());
+	}
+
+	@Test
+	public void ownDropHasNoSuffixAndKeepsTake()
+	{
+		drop();
+		menu();
+		verify(take, never()).setTarget(anyString());
+		org.junit.Assert.assertEquals("Shark", IronPartyPlugin.groundLabel("Shark", true, "Ali"));
+		org.junit.Assert.assertEquals("Shark - Iron: Ali", IronPartyPlugin.groundLabel("Shark", false, "Ali"));
+	}
+
+	@Test
+	public void mainCanShiftOrDisableProtection()
+	{
+		when(client.getAccountType()).thenReturn(AccountType.NORMAL);
+		receive(2, "Ali");
+		Menu menu = mock(Menu.class);
+		MenuEntry walk = mock(MenuEntry.class);
+		when(walk.getType()).thenReturn(MenuAction.WALK);
+		when(client.getMenu()).thenReturn(menu);
+		MenuEntry cancel = mock(MenuEntry.class);
+		when(cancel.getType()).thenReturn(MenuAction.CANCEL);
+		when(menu.getMenuEntries()).thenReturn(new MenuEntry[]{cancel, walk, take});
+		when(client.isKeyPressed(KeyCode.KC_SHIFT)).thenReturn(true);
+		plugin.onPostMenuSort(new PostMenuSort());
+		verify(take, never()).setDeprioritized(true);
+		when(client.isKeyPressed(KeyCode.KC_SHIFT)).thenReturn(false);
+		when(config.protect()).thenReturn(false);
+		plugin.onPostMenuSort(new PostMenuSort());
+		verify(take, never()).setDeprioritized(true);
+		when(config.protect()).thenReturn(true);
+		plugin.onPostMenuSort(new PostMenuSort());
+		verify(take).setDeprioritized(true);
+		verify(menu).setMenuEntries(argThat(entries -> entries[0] == cancel && entries[1] == take && entries[2] == walk));
+	}
+
+	@Test
+	public void otherPlayersSuppliesAreProtectedForIronOnly()
+	{
+		Scene scene = mock(Scene.class);
+		Tile[][][] tiles = new Tile[1][6][8];
+		tiles[0][5][7] = tile;
+		when(view.getSizeX()).thenReturn(6);
+		when(view.getSizeY()).thenReturn(8);
+		when(view.getScene()).thenReturn(scene);
+		when(scene.getTiles()).thenReturn(tiles);
+		when(tile.getGroundItems()).thenReturn(java.util.List.of(item));
+		Menu menu = mock(Menu.class);
+		when(client.getMenu()).thenReturn(menu);
+		when(menu.getMenuEntries()).thenReturn(new MenuEntry[]{take});
+		plugin.onPostMenuSort(new PostMenuSort());
+		verify(take, never()).setDeprioritized(true);
+		when(item.getOwnership()).thenReturn(TileItem.OWNERSHIP_OTHER);
+		plugin.onPostMenuSort(new PostMenuSort());
+		verify(take).setDeprioritized(true);
+		when(config.iron()).thenReturn(false);
+		plugin.onPostMenuSort(new PostMenuSort());
+		verify(take, times(1)).setDeprioritized(true);
+	}
+
+	@Test
+	public void ownerSeesConfirmedPartyReportOnce()
+	{
+		when(config.history()).thenReturn(true);
+		drop();
+		org.mockito.ArgumentCaptor<IronPartyDrop> capture = org.mockito.ArgumentCaptor.forClass(IronPartyDrop.class);
+		verify(party).send(capture.capture());
+		IronPartyPickup msg = new IronPartyPickup(1L, capture.getValue().dropId);
+		msg.setMemberId(1);
+		plugin.onIronPartyPickup(msg);
+		msg.setMemberId(2);
+		plugin.onIronPartyPickup(msg);
+		verify(history, never()).pickup(anyLong(), anyString(), anyString());
+		PartyMember member = mock(PartyMember.class);
+		when(party.getMemberById(2L)).thenReturn(member);
+		when(member.getDisplayName()).thenReturn("Main");
+		ItemComposition shark = mock(ItemComposition.class);
+		when(client.getItemDefinition(385)).thenReturn(shark);
+		when(shark.getName()).thenReturn("Shark");
+		plugin.onItemDespawned(new ItemDespawned(tile, item));
+		plugin.onIronPartyPickup(msg);
+		plugin.onIronPartyPickup(msg);
+		verify(history, times(1)).pickup(2L, "Main", "Shark");
+	}
+
+	@Test
+	public void manualTakeReportsOnlyMatchingInventoryGainOnTheCorrectTile()
+	{
+		when(client.getAccountType()).thenReturn(AccountType.NORMAL);
+		when(config.report()).thenReturn(true);
+		receive(2, "Ali");
+		Scene scene = mock(Scene.class);
+		Tile[][][] tiles = new Tile[1][6][8];
+		tiles[0][5][7] = tile;
+		when(view.getSizeX()).thenReturn(6);
+		when(view.getSizeY()).thenReturn(8);
+		when(view.getScene()).thenReturn(scene);
+		when(scene.getTiles()).thenReturn(tiles);
+		when(tile.getGroundItems()).thenReturn(java.util.List.of(item));
+		ItemContainer bag = mock(ItemContainer.class);
+		when(client.getItemContainer(InventoryID.INVENTORY)).thenReturn(bag);
+		MenuOptionClicked click = mock(MenuOptionClicked.class);
+		when(click.getMenuEntry()).thenReturn(take);
+		plugin.onMenuOptionClicked(click);
+		plugin.onItemDespawned(new ItemDespawned(tile, item));
+		plugin.onGameTick(new GameTick());
+		verify(party, never()).send(any());
+		when(bag.count(385)).thenReturn(1);
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INVENTORY.getId(), bag));
+		plugin.onGameTick(new GameTick());
+		plugin.onGameTick(new GameTick());
+		verify(party).send(argThat((IronPartyPickup report) -> report.owner == 2 && report.dropId == 12345L));
+	}
+
+	@Test
+	public void sameIdWithTwoIronOwnersDoesNotCreatePickupReport()
+	{
+		when(client.getAccountType()).thenReturn(AccountType.NORMAL);
+		when(config.report()).thenReturn(true);
+		receive(2, "Ali");
+		receive(3, "Ben");
+		MenuOptionClicked click = mock(MenuOptionClicked.class);
+		when(click.getMenuEntry()).thenReturn(take);
+		plugin.onMenuOptionClicked(click);
+		verify(client, never()).getItemContainer(InventoryID.INVENTORY);
+		verify(party, never()).send(any());
+	}
+
+	@Test
+	public void spectatorMatchesPickerOnce()
+	{
+		when(client.getAccountType()).thenReturn(AccountType.NORMAL);
+		when(config.history()).thenReturn(true);
+		receive(3, "Iron");
+		PartyMember other = mock(PartyMember.class);
+		when(party.getMemberById(2L)).thenReturn(other);
+		when(other.getDisplayName()).thenReturn("Picker");
+		ItemComposition food = mock(ItemComposition.class);
+		when(client.getItemDefinition(385)).thenReturn(food);
+		when(food.getName()).thenReturn("Raw monkfish");
+		IronPartyPickup report = new IronPartyPickup(3L, 12345L);
+		report.setMemberId(2L);
+		plugin.onIronPartyPickup(report);
+		plugin.onIronPartyPickup(report);
+		verify(history).pickup(2L, "Picker", "Raw monkfish");
+	}
+}

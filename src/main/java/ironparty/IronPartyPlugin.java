@@ -1,0 +1,503 @@
+package ironparty;
+
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Graphics2D;
+import java.util.*;
+import com.google.inject.Provides;
+import javax.inject.Inject;
+import net.runelite.client.config.ConfigManager;
+import net.runelite.api.*;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.*;
+import net.runelite.api.widgets.WidgetInfo;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.party.*;
+import net.runelite.client.party.events.UserPart;
+import net.runelite.client.plugins.Plugin;
+import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.ui.overlay.*;
+import net.runelite.client.util.Text;
+
+@PluginDescriptor(
+	name = "Better Iron Party",
+	description = "Protect iron supplies and see pickups shared by your RuneLite party",
+	tags = {"ironman", "group", "cox", "supplies"},
+	enabledByDefault = false
+)
+public class IronPartyPlugin extends Plugin
+{
+	@Inject private IronPartyConfig config;
+	@Inject private IronHistory history;
+	@Inject private Client client;
+
+	@Provides
+	IronPartyConfig provideConfig(ConfigManager manager)
+	{
+		return manager.getConfig(IronPartyConfig.class);
+	}
+
+	@Inject private ClientThread thread;
+	@Inject private PartyService party;
+	@Inject private WSClient ws;
+	@Inject private OverlayManager overlays;
+
+	private final PickupTracker tracker = new PickupTracker();
+
+	private static final class SharedDrop
+	{
+		final long token;
+		final int expires;
+
+		SharedDrop(long token, int expires)
+		{
+			this.token = token;
+			this.expires = expires;
+		}
+	}
+
+	private final Map<WorldPoint, Map<Integer, Map<Long, SharedDrop>>> drops = new HashMap<>();
+	private final Map<Integer, Integer> pending = new HashMap<>();
+	private final Map<TileItem, WorldPoint> own = new IdentityHashMap<>();
+	private long partyId;
+	private volatile boolean running;
+	private final Overlay labels = new Overlay()
+	{
+		{
+			setLayer(OverlayLayer.ABOVE_SCENE);
+			setPosition(OverlayPosition.DYNAMIC);
+		}
+
+		@Override
+		public Dimension render(Graphics2D g)
+		{
+			if (active())
+			{
+				drops.forEach((point, items) -> draw(g, point, items));
+			}
+			return null;
+		}
+	};
+
+	@Override
+	protected void startUp()
+	{
+		ws.registerMessage(IronPartyDrop.class);
+		ws.registerMessage(IronPartyPickup.class);
+		history.start();
+		running = true;
+		overlays.add(labels);
+	}
+
+	@Override
+	protected void shutDown()
+	{
+		running = false;
+		history.stop();
+		ws.unregisterMessage(IronPartyPickup.class);
+		overlays.remove(labels);
+		ws.unregisterMessage(IronPartyDrop.class);
+		thread.invokeLater(() -> { if (!running) clear(); });
+	}
+
+	private void clear()
+	{
+		tracker.reset();
+		pending.clear();
+		own.clear();
+		drops.clear();
+	}
+
+	private boolean isIron()
+	{
+		return client.getAccountType().isIronman() || client.getAccountType().isGroupIronman();
+	}
+
+	private boolean active()
+	{
+		return running && party.isInParty() && partyId == party.getPartyId()
+			&& client.getGameState() == GameState.LOGGED_IN && party.getLocalMember() != null;
+	}
+
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged e)
+	{
+		if (e.getGameState() == GameState.LOGIN_SCREEN || e.getGameState() == GameState.HOPPING)
+		{
+			history.clear();
+		}
+		if (e.getGameState() != GameState.LOGGED_IN)
+		{
+			clear();
+		}
+	}
+
+	@Subscribe
+	public void onGameTick(GameTick e)
+	{
+		if (!party.isInParty() || partyId != party.getPartyId())
+		{
+			clear();
+			history.clear();
+			partyId = party.getPartyId();
+			return;
+		}
+		int tick = client.getTickCount();
+		if (active() && client.getLocalPlayer() != null)
+		{
+			IronPartyPickup confirmed = tracker.confirm(tick, client.getLocalPlayer().getWorldLocation());
+			if (confirmed != null && config.report() && !isIron() && party.getMemberById(confirmed.owner) != null)
+			{
+				party.send(confirmed);
+				long local = party.getLocalMember().getMemberId();
+				showPickup(confirmed, local);
+			}
+		}
+		pending.values().removeIf(end -> end < tick);
+		drops.values().removeIf(items -> {
+			items.values().removeIf(owners -> {
+				owners.values().removeIf(drop -> drop.expires <= tick);
+				return owners.isEmpty();
+			});
+			return items.isEmpty();
+		});
+		own.keySet().removeIf(item -> item.getDespawnTime() <= tick);
+	}
+
+	@Subscribe
+	public void onUserPart(UserPart e)
+	{
+		thread.invokeLater(() -> drops.values().forEach(items ->
+			items.values().forEach(owners -> owners.remove(e.getMemberId()))));
+	}
+
+	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked e)
+	{
+		tracker.cancel();
+		if (active() && config.report() && isTake(e.getMenuEntry()) && !isIron())
+		{
+			startTake(e.getMenuEntry());
+		}
+		if (active() && e.getWidgetId() == WidgetInfo.INVENTORY.getId()
+			&& "Drop".equalsIgnoreCase(e.getMenuOption()) && e.getItemId() > 0
+			&& isIron())
+		{
+			pending.put(e.getItemId(), client.getTickCount() + 3);
+		}
+	}
+
+	@Subscribe
+	public void onItemSpawned(ItemSpawned e)
+	{
+		TileItem item = e.getItem();
+		if (pending.isEmpty() || !active() || !pending.containsKey(item.getId()) || !isIron()
+			|| (item.getOwnership() != TileItem.OWNERSHIP_SELF && item.getOwnership() != TileItem.OWNERSHIP_GROUP))
+		{
+			return;
+		}
+		WorldPoint point = e.getTile().getWorldLocation();
+		Player player = client.getLocalPlayer();
+		if (player != null && point.equals(player.getWorldLocation())
+			&& pending.get(item.getId()) >= client.getTickCount())
+		{
+			pending.remove(item.getId());
+			own.put(item, point);
+			share(point, item.getId(), false);
+		}
+	}
+
+	@Subscribe
+	public void onItemDespawned(ItemDespawned e)
+	{
+		tracker.removed(e.getTile().getWorldLocation(), e.getItem().getId(), client.getTickCount());
+		WorldPoint point = own.remove(e.getItem());
+		if (point != null && active() && own.entrySet().stream().noneMatch(other ->
+			point.equals(other.getValue()) && other.getKey().getId() == e.getItem().getId()))
+		{
+			share(point, e.getItem().getId(), true);
+		}
+	}
+
+	private void share(WorldPoint point, int id, boolean removed)
+	{
+		IronPartyDrop msg = new IronPartyDrop(client.getWorld(), point.getX(), point.getY(), point.getPlane(), id, removed);
+		if (!removed)
+		{
+			msg.dropId = tracker.issue(point, id, client.getTickCount());
+		}
+		recordDrop(msg, party.getLocalMember().getMemberId());
+		party.send(msg);
+	}
+
+	@Subscribe
+	public void onIronPartyDrop(IronPartyDrop msg)
+	{
+		thread.invokeLater(() -> {
+			if (active() && msg.getMemberId() != party.getLocalMember().getMemberId()
+				&& party.getMemberById(msg.getMemberId()) != null)
+			{
+				recordDrop(msg, msg.getMemberId());
+			}
+		});
+	}
+
+	private void recordDrop(IronPartyDrop msg, long sender)
+	{
+		if (msg.world != client.getWorld() || msg.itemId <= 0 || msg.plane < 0 || msg.plane > 3)
+		{
+			return;
+		}
+		WorldPoint point = new WorldPoint(msg.x, msg.y, msg.plane);
+		if (msg.removed)
+		{
+			tracker.expire(point, msg.itemId, client.getTickCount());
+			Map<Integer, Map<Long, SharedDrop>> items = drops.get(point);
+			if (items != null && items.containsKey(msg.itemId))
+			{
+				items.get(msg.itemId).remove(sender);
+			}
+			return;
+		}
+		if (drops.size() < 256 || drops.containsKey(point))
+		{
+			if (sender != party.getLocalMember().getMemberId() && msg.dropId > 0)
+			{
+				tracker.observe(sender, msg.dropId, point, msg.itemId, client.getTickCount());
+			}
+			drops.computeIfAbsent(point, p -> new HashMap<>())
+				.computeIfAbsent(msg.itemId, id -> new HashMap<>())
+				.put(sender, new SharedDrop(msg.dropId, client.getTickCount() + 300));
+		}
+	}
+
+	private String names(Map<Long, SharedDrop> owners)
+	{
+		Set<String> names = new TreeSet<>();
+		for (long id : owners.keySet())
+		{
+			PartyMember member = party.getMemberById(id);
+			if (member != null && member.getDisplayName() != null)
+			{
+				names.add(Text.removeTags(member.getDisplayName()));
+			}
+		}
+		return String.join(", ", names);
+	}
+
+	private void draw(Graphics2D g, WorldPoint point, Map<Integer, Map<Long, SharedDrop>> items)
+	{
+		Tile tile = sceneTile(point);
+		List<TileItem> ground = tile == null ? null : tile.getGroundItems();
+		if (ground == null)
+		{
+			return;
+		}
+		int offset = 20;
+		boolean marked = false;
+		Set<Integer> drawn = new HashSet<>();
+		for (TileItem item : ground)
+		{
+			if (!items.containsKey(item.getId()) || !drawn.add(item.getId()))
+			{
+				continue;
+			}
+			if (config.tiles() && !marked)
+			{
+				java.awt.Polygon polygon = Perspective.getCanvasTilePoly(client, tile.getLocalLocation());
+				if (polygon != null)
+				{
+					OverlayUtil.renderPolygon(g, polygon, new Color(255, 197, 106, 145),
+						new Color(255, 197, 106, 22), new java.awt.BasicStroke(1f));
+					marked = true;
+				}
+			}
+			if (!config.labels()) continue;
+			String owners = names(items.get(item.getId()));
+			if (owners.isEmpty())
+			{
+				continue;
+			}
+			String label = groundLabel(client.getItemDefinition(item.getId()).getName(),
+				items.get(item.getId()).containsKey(party.getLocalMember().getMemberId()), owners);
+			Point pos = Perspective.getCanvasTextLocation(client, g, tile.getLocalLocation(), label, 0);
+			if (pos != null)
+			{
+				OverlayUtil.renderTextLocation(g, new Point(pos.getX(), pos.getY() - offset), label, new Color(255, 197, 106));
+				offset += g.getFontMetrics().getHeight();
+			}
+		}
+	}
+
+	@Subscribe(priority = -100)
+	public void onMenuOpened(MenuOpened e)
+	{
+		if (!active() || !config.menu() || drops.isEmpty())
+		{
+			return;
+		}
+		for (MenuEntry entry : e.getMenuEntries())
+		{
+			if (!isTake(entry))
+			{
+				continue;
+			}
+			WorldPoint tile = position(entry);
+			Map<Integer, Map<Long, SharedDrop>> items = drops.get(tile);
+			if (items != null && items.containsKey(entry.getIdentifier()))
+			{
+				String owners = names(items.get(entry.getIdentifier()));
+				if (!owners.isEmpty() && !items.get(entry.getIdentifier()).containsKey(party.getLocalMember().getMemberId()))
+				{
+					entry.setTarget(entry.getTarget() + " <col=ffc56a>[Iron: " + owners + "]</col>");
+				}
+			}
+		}
+	}
+
+	static String groundLabel(String item, boolean mine, String names)
+	{
+		return mine ? item : item + " - Iron: " + names;
+	}
+
+	private boolean isTake(MenuEntry entry)
+	{
+		return entry != null && entry.getType() == MenuAction.GROUND_ITEM_THIRD_OPTION
+			&& "Take".equalsIgnoreCase(entry.getOption())
+			&& entry.getWorldViewId() == client.getTopLevelWorldView().getId();
+	}
+
+	private WorldPoint position(MenuEntry entry)
+	{
+		WorldView view = client.getTopLevelWorldView();
+		return new WorldPoint(view.getBaseX() + entry.getParam0(), view.getBaseY() + entry.getParam1(), view.getPlane());
+	}
+
+	private Tile sceneTile(WorldPoint point)
+	{
+		WorldView view = client.getTopLevelWorldView();
+		int x = point.getX() - view.getBaseX();
+		int y = point.getY() - view.getBaseY();
+		if (point.getPlane() != view.getPlane() || x < 0 || y < 0 || x >= view.getSizeX() || y >= view.getSizeY())
+		{
+			return null;
+		}
+		return view.getScene().getTiles()[view.getPlane()][x][y];
+	}
+
+	private boolean protect(MenuEntry entry, boolean otherItems)
+	{
+		WorldPoint point = position(entry);
+		Map<Integer, Map<Long, SharedDrop>> items = drops.get(point);
+		int id = entry.getIdentifier();
+		if (items != null && items.containsKey(id) && !items.get(id).isEmpty())
+		{
+			return config.protect() && !items.get(id).containsKey(party.getLocalMember().getMemberId());
+		}
+		if (!otherItems) return false;
+		Tile tile = sceneTile(point);
+		List<TileItem> ground = tile == null ? null : tile.getGroundItems();
+		if (ground == null) return false;
+		boolean other = false;
+		for (TileItem item : ground)
+		{
+			if (item.getId() != id) continue;
+			if (item.getOwnership() == TileItem.OWNERSHIP_SELF || own.containsKey(item)) return false;
+			other |= item.getOwnership() == TileItem.OWNERSHIP_OTHER || item.getOwnership() == TileItem.OWNERSHIP_GROUP;
+		}
+		return other;
+	}
+
+	@Subscribe(priority = -100)
+	public void onPostMenuSort(PostMenuSort e)
+	{
+		if ((drops.isEmpty() && !config.iron()) || !active() || (config.shift() && client.isKeyPressed(KeyCode.KC_SHIFT))) return;
+		boolean otherItems = config.iron() && isIron();
+		if (!otherItems && (!config.protect() || drops.isEmpty())) return;
+		MenuEntry[] entries = client.getMenu().getMenuEntries();
+		List<MenuEntry> protectedTakes = new ArrayList<>();
+		List<MenuEntry> normal = new ArrayList<>();
+		int walk = -1;
+		for (MenuEntry entry : entries)
+		{
+			if (isTake(entry) && protect(entry, otherItems))
+			{
+				entry.setDeprioritized(true);
+				protectedTakes.add(entry);
+			}
+			else
+			{
+				if (entry.getType() == MenuAction.WALK) walk = normal.size();
+				normal.add(entry);
+			}
+		}
+		// RuneLite stores the visible menu in reverse order.
+		if (!protectedTakes.isEmpty())
+		{
+			normal.addAll(Math.max(0, walk), protectedTakes);
+			client.getMenu().setMenuEntries(normal.toArray(entries));
+		}
+	}
+
+	private void startTake(MenuEntry entry)
+	{
+		WorldPoint point = position(entry);
+		int id = entry.getIdentifier();
+		Map<Integer, Map<Long, SharedDrop>> items = drops.get(point);
+		if (items == null || !items.containsKey(id) || items.get(id).size() != 1) return;
+		long owner = items.get(id).keySet().iterator().next();
+		long token = items.get(id).get(owner).token;
+		ItemContainer inventory = client.getItemContainer(InventoryID.INVENTORY);
+		Tile tile = sceneTile(point);
+		List<TileItem> ground = tile == null ? null : tile.getGroundItems();
+		if (token == 0 || inventory == null || ground == null
+			|| ground.stream().filter(item -> item.getId() == id).count() != 1)
+		{
+			return;
+		}
+		tracker.begin(point, id, owner, token, inventory.count(id), client.getTickCount());
+	}
+
+	@Subscribe
+	public void onItemContainerChanged(ItemContainerChanged e)
+	{
+		if (tracker.pendingItem() > 0 && e.getContainerId() == InventoryID.INVENTORY.getId())
+		{
+			tracker.inventory(e.getItemContainer().count(tracker.pendingItem()), client.getTickCount());
+		}
+	}
+
+	@Subscribe
+	public void onItemQuantityChanged(ItemQuantityChanged e)
+	{
+		if (e.getNewQuantity() < e.getOldQuantity())
+		{
+			tracker.removed(e.getTile().getWorldLocation(), e.getItem().getId(), client.getTickCount());
+		}
+	}
+
+	@Subscribe
+	public void onIronPartyPickup(IronPartyPickup msg)
+	{
+		thread.invokeLater(() -> {
+			if (active()) showPickup(msg, msg.getMemberId());
+		});
+	}
+
+	private void showPickup(IronPartyPickup msg, long sender)
+	{
+		long local = party.getLocalMember().getMemberId();
+		if (!config.history() || sender == msg.owner
+			|| (msg.owner != local && party.getMemberById(msg.owner) == null)) return;
+		PartyMember member = sender == local ? party.getLocalMember() : party.getMemberById(sender);
+		if (member == null || member.getDisplayName() == null) return;
+		long source = msg.owner == local ? 0 : msg.owner;
+		int id = tracker.report(source, msg.dropId, client.getTickCount());
+		if (id > 0)
+		{
+			history.pickup(sender, Text.removeTags(member.getDisplayName()),
+				client.getItemDefinition(id).getName());
+		}
+	}
+}
