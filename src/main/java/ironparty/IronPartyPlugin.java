@@ -23,8 +23,7 @@ import net.runelite.client.util.Text;
 @PluginDescriptor(
 	name = "Better Iron Party",
 	description = "Protect iron supplies and see pickups shared by your RuneLite party",
-	tags = {"ironman", "group", "cox", "supplies"},
-	enabledByDefault = false
+	tags = {"ironman", "group", "cox", "supplies"}
 )
 public class IronPartyPlugin extends Plugin
 {
