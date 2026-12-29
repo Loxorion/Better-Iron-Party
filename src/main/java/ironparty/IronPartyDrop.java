@@ -6,6 +6,9 @@ import net.runelite.client.party.messages.PartyMemberMessage;
 public final class IronPartyDrop extends PartyMemberMessage
 {
 	long dropId;
+	// Relative lifetime because party members have independent client tick counters.
+	int remainingTicks;
+	boolean replay;
 	int world;
 	int x;
 	int y;

@@ -68,6 +68,9 @@ public class IronPartyPluginTest
 		when(config.protect()).thenReturn(true);
 		when(config.shift()).thenReturn(true);
 		when(config.iron()).thenReturn(true);
+		when(config.takePriority()).thenReturn(true);
+		when(config.shareDrops()).thenReturn(true);
+		when(config.syncDrops()).thenReturn(true);
 		plugin.startUp();
 		plugin.onGameTick(new GameTick());
 	}
@@ -118,6 +121,236 @@ public class IronPartyPluginTest
 		drop();
 		when(client.getAccountType()).thenReturn(AccountType.GROUP_IRONMAN);
 		when(item.getOwnership()).thenReturn(TileItem.OWNERSHIP_OTHER);
+		drop();
+		verify(party, never()).send(any());
+	}
+
+	@Test
+	public void prioritySwitchLeavesTakeUntouchedEvenForIrons()
+	{
+		receive(2, "Ali");
+		when(config.takePriority()).thenReturn(false);
+		plugin.onPostMenuSort(new PostMenuSort());
+		verify(client, never()).getMenu();
+		menu();
+		verify(take).setTarget(contains("Ali"));
+		when(config.menu()).thenReturn(false);
+		clearInvocations(take);
+		menu();
+		verify(take, never()).setTarget(anyString());
+	}
+
+	@Test
+	public void loadingKeepsSharedMarksButHoppingDiscardsThem()
+	{
+		receive(2, "Ali");
+		GameStateChanged change = new GameStateChanged();
+		change.setGameState(GameState.LOADING);
+		plugin.onGameStateChanged(change);
+		change.setGameState(GameState.LOGGED_IN);
+		plugin.onGameStateChanged(change);
+		plugin.onGameTick(new GameTick());
+		menu();
+		verify(take).setTarget(contains("Ali"));
+		clearInvocations(take);
+		change.setGameState(GameState.HOPPING);
+		plugin.onGameStateChanged(change);
+		plugin.onGameTick(new GameTick());
+		menu();
+		verify(take, never()).setTarget(anyString());
+	}
+
+	@Test
+	public void lateMemberGetsOriginalIdAndOnlyRemainingLifetime()
+	{
+		when(client.getTickCount()).thenReturn(3);
+		plugin.onGameTick(new GameTick());
+		verify(party).send(isA(IronPartySync.class));
+		clearInvocations(party);
+		when(item.getDespawnTime()).thenReturn(900);
+		drop();
+		when(client.getTickCount()).thenReturn(410);
+		plugin.onGameTick(new GameTick());
+		PartyMember late = mock(PartyMember.class);
+		when(party.getMemberById(3L)).thenReturn(late);
+		IronPartySync request = new IronPartySync();
+		request.setMemberId(3L);
+		request.world = 490;
+		plugin.onIronPartySync(request);
+		plugin.onIronPartySync(request);
+		org.mockito.ArgumentCaptor<IronPartyDrop> sent = org.mockito.ArgumentCaptor.forClass(IronPartyDrop.class);
+		verify(party, times(2)).send(sent.capture());
+		IronPartyDrop first = sent.getAllValues().get(0);
+		IronPartyDrop replay = sent.getValue();
+		org.junit.Assert.assertEquals(897, first.remainingTicks);
+		org.junit.Assert.assertEquals(first.dropId, replay.dropId);
+		org.junit.Assert.assertEquals(490, replay.remainingTicks);
+		plugin.onItemDespawned(new ItemDespawned(tile, item));
+		verify(party).send(argThat((IronPartyDrop msg) -> msg.removed));
+	}
+
+	@Test
+	public void longLivedMarkSurvivesThreeMinutesAndEndsAtReportedDespawn()
+	{
+		when(party.getMemberById(2L)).thenReturn(mock(PartyMember.class));
+		when(party.getMemberById(2L).getDisplayName()).thenReturn("Ali");
+		IronPartyDrop msg = new IronPartyDrop(490, 1005, 2007, 0, 385, false);
+		msg.setMemberId(2L);
+		msg.remainingTicks = 750;
+		plugin.onIronPartyDrop(msg);
+		when(client.getTickCount()).thenReturn(749);
+		plugin.onGameTick(new GameTick());
+		menu();
+		verify(take).setTarget(contains("Ali"));
+		clearInvocations(take);
+		when(client.getTickCount()).thenReturn(750);
+		plugin.onGameTick(new GameTick());
+		menu();
+		verify(take, never()).setTarget(anyString());
+	}
+
+	@Test
+	public void missingDeadlineRenewsOnlyWhileTheSameItemIsStillVisible()
+	{
+		Scene scene = mock(Scene.class);
+		Tile[][][] tiles = new Tile[1][6][8];
+		tiles[0][5][7] = tile;
+		when(view.getSizeX()).thenReturn(6);
+		when(view.getSizeY()).thenReturn(8);
+		when(view.getScene()).thenReturn(scene);
+		when(scene.getTiles()).thenReturn(tiles);
+		when(tile.getGroundItems()).thenReturn(java.util.List.of(item));
+		when(config.syncDrops()).thenReturn(false);
+		drop();
+		when(client.getTickCount()).thenReturn(285);
+		plugin.onGameTick(new GameTick());
+		when(tile.getGroundItems()).thenReturn(java.util.List.of(mock(TileItem.class)));
+		when(client.getTickCount()).thenReturn(570);
+		plugin.onGameTick(new GameTick());
+		org.mockito.ArgumentCaptor<IronPartyDrop> sent = org.mockito.ArgumentCaptor.forClass(IronPartyDrop.class);
+		verify(party, times(2)).send(sent.capture());
+		org.junit.Assert.assertEquals(sent.getAllValues().get(0).dropId, sent.getValue().dropId);
+		org.junit.Assert.assertEquals(300, sent.getValue().remainingTicks);
+	}
+
+	@Test
+	public void replayIsOptionalAndDoesNotDisableNewDrops()
+	{
+		when(config.syncDrops()).thenReturn(false);
+		PartyMember owner = mock(PartyMember.class);
+		when(owner.getDisplayName()).thenReturn("Ali");
+		when(party.getMemberById(2L)).thenReturn(owner);
+		IronPartyDrop msg = new IronPartyDrop(490, 1005, 2007, 0, 385, false);
+		msg.setMemberId(2L);
+		msg.replay = true;
+		plugin.onIronPartyDrop(msg);
+		menu();
+		verify(take, never()).setTarget(anyString());
+		msg.replay = false;
+		plugin.onIronPartyDrop(msg);
+		menu();
+		verify(take).setTarget(contains("Ali"));
+	}
+
+	@Test
+	public void sameWorldLoadingRequestsSyncOnlyAfterSceneSettles()
+	{
+		GameStateChanged loading = new GameStateChanged();
+		loading.setGameState(GameState.LOADING);
+		plugin.onGameStateChanged(loading);
+		when(client.getTickCount()).thenReturn(50);
+		plugin.onGameTick(new GameTick());
+		when(client.getTickCount()).thenReturn(52);
+		plugin.onGameTick(new GameTick());
+		verify(party, never()).send(any());
+		when(client.getTickCount()).thenReturn(53);
+		plugin.onGameTick(new GameTick());
+		plugin.onGameTick(new GameTick());
+		verify(party).send(argThat((IronPartySync sync) -> sync.world == 490));
+	}
+
+	@Test
+	public void disablingHistoryRemovesOnlyTheSidebar()
+	{
+		net.runelite.client.events.ConfigChanged changed = new net.runelite.client.events.ConfigChanged();
+		changed.setGroup("betterironparty");
+		changed.setKey("history");
+		when(config.history()).thenReturn(false);
+		plugin.onConfigChanged(changed);
+		verify(history).stop();
+		when(config.history()).thenReturn(true);
+		plugin.onConfigChanged(changed);
+		verify(history).start();
+	}
+
+	@Test
+	public void lateArrivalCanSeeReplayedItemAndRemoval()
+	{
+		when(client.getAccountType()).thenReturn(AccountType.NORMAL);
+		PartyMember owner = mock(PartyMember.class);
+		when(owner.getDisplayName()).thenReturn("Iron");
+		when(party.getMemberById(2L)).thenReturn(owner);
+		IronPartyDrop replay = new IronPartyDrop(490, 1005, 2007, 0, 385, false);
+		replay.replay = true;
+		replay.dropId = 27L;
+		replay.remainingTicks = 55;
+		replay.setMemberId(2L);
+		when(client.getTickCount()).thenReturn(400);
+		plugin.onIronPartyDrop(replay);
+		menu();
+		verify(take).setTarget(contains("Iron: Iron"));
+		clearInvocations(take);
+		replay.removed = true;
+		replay.replay = false;
+		plugin.onIronPartyDrop(replay);
+		menu();
+		verify(take, never()).setTarget(anyString());
+	}
+
+	@Test
+	public void requestFromDifferentWorldCannotTriggerReplay()
+	{
+		drop();
+		clearInvocations(party);
+		when(party.getMemberById(3L)).thenReturn(mock(PartyMember.class));
+		IronPartySync request = new IronPartySync();
+		request.setMemberId(3L);
+		request.world = 491;
+		plugin.onIronPartySync(request);
+		request.world = 490;
+		when(config.syncDrops()).thenReturn(false);
+		plugin.onIronPartySync(request);
+		verify(party, never()).send(any());
+	}
+
+	@Test
+	public void afterSceneReloadRemovalUsesTheNewGroundObject()
+	{
+		when(item.getDespawnTime()).thenReturn(900);
+		drop();
+		GameStateChanged loading = new GameStateChanged();
+		loading.setGameState(GameState.LOADING);
+		plugin.onGameStateChanged(loading);
+		Scene scene = mock(Scene.class);
+		Tile[][][] tiles = new Tile[1][6][8];
+		tiles[0][5][7] = tile;
+		when(view.getSizeX()).thenReturn(6);
+		when(view.getSizeY()).thenReturn(8);
+		when(view.getScene()).thenReturn(scene);
+		when(scene.getTiles()).thenReturn(tiles);
+		TileItem fresh = mock(TileItem.class);
+		when(fresh.getId()).thenReturn(385);
+		when(fresh.getOwnership()).thenReturn(TileItem.OWNERSHIP_SELF);
+		when(tile.getGroundItems()).thenReturn(java.util.List.of(fresh));
+		plugin.onGameTick(new GameTick());
+		plugin.onItemDespawned(new ItemDespawned(tile, fresh));
+		verify(party).send(argThat((IronPartyDrop msg) -> msg.removed));
+	}
+
+	@Test
+	public void disablingDropSharingKeepsTheDropPrivate()
+	{
+		when(config.shareDrops()).thenReturn(false);
 		drop();
 		verify(party, never()).send(any());
 	}

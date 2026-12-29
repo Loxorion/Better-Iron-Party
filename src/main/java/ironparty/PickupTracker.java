@@ -14,6 +14,7 @@ final class PickupTracker
 		final int item;
 		final long member;
 		int expiry;
+		boolean reported;
 
 		Drop(long member, WorldPoint point, int item, int expiry)
 		{
@@ -49,16 +50,30 @@ final class PickupTracker
 
 	long issue(WorldPoint point, int id, int tick)
 	{
+		return issue(point, id, tick, 300);
+	}
+
+	long issue(WorldPoint point, int id, int tick, int lifetime)
+	{
 		long key = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
-		observe(0, key, point, id, tick);
+		observe(0, key, point, id, tick, lifetime);
 		return key;
 	}
 
 	void observe(long member, long key, WorldPoint point, int id, int tick)
 	{
-		if (key != 0 && issued.size() < 2048)
+		observe(member, key, point, id, tick, 300);
+	}
+
+	void observe(long member, long key, WorldPoint point, int id, int tick, int lifetime)
+	{
+		if (key != 0 && (issued.size() < 2048 || issued.containsKey(key)))
 		{
-			issued.putIfAbsent(key, new Drop(member, point, id, tick + 300));
+			Drop existing = issued.putIfAbsent(key, new Drop(member, point, id, tick + lifetime));
+			if (existing != null && existing.member == member && existing.point.equals(point) && existing.item == id)
+			{
+				existing.expiry = Math.max(existing.expiry, tick + lifetime);
+			}
 		}
 	}
 
@@ -130,8 +145,8 @@ final class PickupTracker
 	int report(long member, long key, int tick)
 	{
 		Drop d = issued.get(key);
-		if (d == null || d.member != member || d.expiry < tick) return -1;
-		issued.remove(key);
+		if (d == null || d.reported || d.member != member || d.expiry < tick) return -1;
+		d.reported = true;
 		return d.item;
 	}
 }

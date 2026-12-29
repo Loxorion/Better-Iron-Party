@@ -44,6 +44,15 @@ public class PickupTrackerTest
 	}
 
 	@Test
+	public void replayDoesNotDuplicateLongLivedPickup()
+	{
+		tracker.observe(2L, 11L, tile, 385, 0, 800);
+		assertEquals(385, tracker.report(2L, 11L, 400));
+		tracker.observe(2L, 11L, tile, 385, 401, 399);
+		assertEquals(-1, tracker.report(2L, 11L, 402));
+	}
+
+	@Test
 	public void reportsExpireAndCannotCrossSessions()
 	{
 		long token = tracker.issue(tile, 385, 1);

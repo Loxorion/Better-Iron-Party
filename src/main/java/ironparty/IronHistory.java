@@ -35,6 +35,11 @@ class IronHistory
 			header.add(reset, BorderLayout.SOUTH);
 			panel.add(header, BorderLayout.NORTH);
 			panel.add(rows, BorderLayout.CENTER);
+			JLabel credit = new JLabel(IronPartyConfig.CREDIT, SwingConstants.RIGHT);
+			credit.setFont(credit.getFont().deriveFont(Font.PLAIN, 10f));
+			credit.setForeground(new Color(150, 154, 160));
+			credit.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+			panel.add(credit, BorderLayout.SOUTH);
 			clearRows();
 			button = NavigationButton.builder().tooltip("Better Iron Party").icon(icon()).panel(panel).build();
 			toolbar.addNavigation(button);
