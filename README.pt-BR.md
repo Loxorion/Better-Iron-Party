@@ -84,4 +84,4 @@ Obrigado por seguir o canal, se inscrever, dar sub na Twitch e contribuir com o 
 
 ---
 
-<sub>[Developed by LoxorionIron](https://github.com/Loxorion/Better-Iron-Party)</sub>
+<sub>[Developed by Loxorion](https://github.com/Loxorion/Better-Iron-Party)</sub>

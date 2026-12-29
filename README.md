@@ -4,7 +4,7 @@
 
 Open RuneLite → Configuration, search for **Better Iron Party**, then open its settings. In **Language / Idioma**, choose **English** (default), **Português** or **Español**. Each plugin remembers its own choice. Switch languages without leaving the party. The settings panel follows the selection while the plugin is active. Hover over a setting for help.
 
-Click **Developed by LoxorionIron** at the bottom of the sidebar to open this version's source on GitHub. Hover over the credit in Configuration to see its URL.
+Click **Developed by Loxorion** at the bottom of the sidebar to open this version's source on GitHub. Hover over the credit in Configuration to see its URL.
 
 Keep track of supplies an Ironman or Group Ironman drops during a group activity. Better Iron Party labels the item for teammates, moves protected **Take** entries below **Walk here** and records matching pickups reported by regular accounts.
 
@@ -195,4 +195,4 @@ Thanks for following the channel, subscribing on Twitch and supporting the proje
 
 ---
 
-<sub>[Developed by LoxorionIron](https://github.com/Loxorion/Better-Iron-Party)</sub>
+<sub>[Developed by Loxorion](https://github.com/Loxorion/Better-Iron-Party)</sub>

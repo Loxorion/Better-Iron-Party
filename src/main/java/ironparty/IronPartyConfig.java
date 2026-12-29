@@ -47,7 +47,7 @@ public interface IronPartyConfig extends Config
 	@ConfigItem(keyName = "syncDrops", name = "Sync existing drops", description = "Request and resend active iron drops when a client joins or loads a room", position = 9)
 	default boolean syncDrops() { return true; }
 
-	String CREDIT = "Developed by LoxorionIron";
+	String CREDIT = "Developed by Loxorion";
 	String REPOSITORY = "https://github.com/Loxorion/Better-Iron-Party";
 
 	// RuneLite displays a void item as a label without an editor or section toggle.
