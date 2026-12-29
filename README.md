@@ -32,6 +32,14 @@ If you want the original menu wording as well, disable **Right-click names**. Yo
 
 Open the plugin settings. If **Change Take priority** and **Sync existing drops** are missing, you have an earlier build. This guide follows the current repository. Clients using the older build can receive new announcements, but their settings and fixed three-minute timer differ.
 
+## Choose how to handle Take
+
+| What you want | Set these switches | How to check |
+| --- | --- | --- |
+| Keep the usual menu and see who owns the supplies | Turn off **Change Take priority**. Leave **Ground labels** and **Right-click names** on. | Right-click a visible drop. The owner's name appears beside Take and the entry keeps its usual priority. |
+| Protect another iron's supplies | Turn on **Change Take priority** and **Protect party drops**. | If Walk here is available, it appears above the protected Take entry. |
+| Use the normal priority for one pickup | Enable **Shift override** and hold Shift before opening the menu. | Release Shift and reopen the menu to check that protection returns. |
+
 ## Before the first drop
 
 1. In RuneLite, enable **Party** and **Better Iron Party** on the iron's client and each teammate's client. Join the same **RuneLite Party** and use the same world. Joining a raid or friends chat by itself does not connect the plugins.
@@ -164,28 +172,9 @@ RuneLite Party supplies the sender identity and display name. Each client resolv
 
 Use Gradle 8 and a JDK supporting Java 11. From the repository root run `gradle clean test jar`. The JAR is written to `build/libs/`. See [LICENSE](LICENSE) for distribution terms.
 
-## Language test
+## Check the language and saved preferences
 
 Switch to Português, hover over the first checkbox and check that the tooltip explains Take in Portuguese. Select English again. Your previous priority and the items in your sidebar should still be there.
-
-## Settings reference
-
-### Quick settings
-
-| Setting | Default | How it works |
-| --- | --- | --- |
-| Language / Idioma | English | Plugin display language / Idioma do plugin / Idioma del complemento |
-| Change Take priority | On | Turn off to leave Take in its normal position for every account, including irons |
-| Protect party drops | On | Move Take below Walk here for another iron's drops |
-| Protect other items as iron | On | Also deprioritize other players' ground items on iron accounts |
-| Shift override | On | Hold Shift to restore the usual Take priority |
-| Mark drop tiles | On | Outline tiles containing iron drops |
-| Ground labels | On | Show the item and its owner above the tile |
-| Right-click names | On | Add the iron's name to the ground menu |
-| Share pickups | On | Share your confirmed pickups with all RuneLite party members |
-| Pickup history | On | Show pickups by everyone in this RuneLite party |
-| Share iron drops | On | Announce your matching iron drops and removals to the party |
-| Sync existing drops | On | Request and resend active iron drops when a client joins or loads a room |
 
 ## Support
 

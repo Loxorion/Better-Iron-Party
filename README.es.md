@@ -2,7 +2,9 @@
 
 [English](README.md) · [Português](README.pt-BR.md) · [Español](README.es.md)
 
-### Comprobar el cambio
+Better Iron Party identifica los objetos que deja un Ironman o Group Ironman. Puedes ver el dueño en el suelo, cambiar el orden de **Take** y consultar las recogidas confirmadas por el grupo.
+
+## Primeros pasos
 
 Con el complemento activo elige **Language / Idioma → Español**. La primera línea cambia a **Idioma**. Pasa el cursor sobre la siguiente opción para leer la ayuda. La preferencia se guarda en el perfil.
 
@@ -28,13 +30,21 @@ Desactiva **Cambiar prioridad de Take** para conservar el menú habitual y las e
 | Compartir recogidas | Envía al grupo las recogidas confirmadas de la cuenta normal. |
 | Historial de recogidas | Muestra el historial lateral. Borrar historial limpia la lista local. |
 
-### Comprobar quién recogió un objeto
+### Llegué después de que el iron dejara el objeto
 
-El panel guarda hasta 60 eventos y agrupa primero por jugador y luego por objeto. Dos recogidas de tiburón del mismo jugador muestran dos horas locales. El contador mide eventos. Si el iron recupera su propio objeto, se omite esa acción.
+Activa **Sincronizar objetos del suelo** en ambos clientes. Al entrar en la Party o cargar la sala, espera tres ticks para la solicitud de sincronización. El dueño responde con los objetos que todavía registra en el mismo mundo. Para repetir la consulta, desactiva y vuelve a activar la opción.
 
-El cliente busca un único dueño y una única entrada de ese objeto en la casilla. Tras **Take**, comprueba el aumento en el inventario y la disminución o desaparición en el suelo con el jugador en esa casilla. El intento caduca a los 20 ticks. Una vez observado un cambio, el otro debe llegar como máximo en el tick siguiente. Objetos idénticos mezclados, otro clic o retrasos pueden impedir la confirmación.
+Por ejemplo, si a la poción le quedaban 900 ticks y entraste 410 ticks después, le quedan unos 490 ticks. Si el juego no comunica la duración, el complemento usa un plazo provisional de 300 ticks. Cerca del límite, el cliente del dueño comprueba que siga el mismo objeto en el suelo antes de renovar el plazo. La marca aparece cuando tu cliente puede ver el objeto en la casilla correspondiente.
 
-Si falta la marca, comprueba el mundo, la party, la visibilidad y las dos opciones de sincronización. Si ves el objeto pero falta el registro, revisa **Compartir recogidas** en quien lo recogió y **Historial de recogidas** en quien consulta. Los mensajes compartidos sobre objetos y recogidas sirven para coordinar al grupo.
+### Leer el panel lateral
+
+Pulsa el icono del frasco dorado. Si Ana recoge dos peces en acciones distintas, verás su nombre, el pescado con **×2** y dos horas del reloj local. Si también recoge una poción, el total pasa a tres recogidas y una jugadora. El panel conserva los últimos 60 eventos. **Borrar historial** limpia tu lista local y conserva las marcas del suelo y las listas de tus compañeros.
+
+### Confirmar una recogida
+
+Cuando el iron recupera su propio objeto, se omite la recogida. Para registrar una recogida de una cuenta normal, el cliente busca un único dueño y una única entrada de ese objeto en la casilla. Tras **Take**, comprueba el aumento en el inventario y la disminución o desaparición en el suelo con el jugador en esa casilla. El intento caduca a los 20 ticks. Una vez observado un cambio, el otro debe llegar como máximo en el tick siguiente. Objetos idénticos mezclados, otro clic o retrasos pueden impedir la confirmación.
+
+Si falta la marca, comprueba el mundo, la party, la visibilidad y **Sincronizar objetos del suelo** en ambos clientes. Si ves el objeto pero falta el registro, revisa **Compartir recogidas** en quien lo recogió y **Historial de recogidas** en quien consulta. Los mensajes compartidos sobre objetos y recogidas sirven para coordinar al grupo.
 
 ## Prueba con dos cuentas
 

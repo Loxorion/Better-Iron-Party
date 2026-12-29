@@ -2,7 +2,9 @@
 
 [English](README.md) · [Português](README.pt-BR.md) · [Español](README.es.md)
 
-### Conferir a mudança
+O Better Iron Party identifica os itens deixados por um Ironman ou Group Ironman. Você pode ver o dono no chão, ajustar a ordem de **Take** e consultar as coletas confirmadas pelo grupo.
+
+## Primeiros passos
 
 Com o plugin ativo, escolha **Language / Idioma → Português**. A primeira linha passa a mostrar **Idioma**. Passe o mouse sobre a opção seguinte para ler a dica. A preferência fica salva no perfil.
 
@@ -28,13 +30,21 @@ Para manter a ordem habitual do menu e ver as marcações, desligue **Alterar pr
 | Compartilhar coletas | Envia as coletas confirmadas do jogador normal para a party. |
 | Histórico de coletas | Abre o histórico no painel lateral. O botão Limpar histórico apaga a lista local. |
 
-### Conferir quem pegou
+### Cheguei depois que o iron soltou o item
 
-O painel guarda até 60 eventos e agrupa por jogador e depois por item. Duas coletas de tubarão pelo mesmo jogador aparecem juntas com dois horários locais. O contador representa eventos. Quando o iron recolhe o próprio item, o histórico ignora a ação.
+Ative **Sincronizar itens no chão** nos dois clientes. Ao entrar na Party ou carregar a sala, aguarde três ticks para o pedido de sincronização. O dono responde com os itens que ainda rastreia no mesmo mundo. Se precisar repetir a consulta, desligue e religue essa opção.
 
-O cliente procura um único dono e uma única entrada daquele item no piso. Depois de **Take**, confirma o aumento no inventário e a redução da pilha ou o desaparecimento no chão, com o jogador no piso. A tentativa expira em 20 ticks. Depois da primeira mudança, a segunda precisa chegar até o tick seguinte. Itens iguais misturados, outro clique ou atraso podem impedir a confirmação.
+Por exemplo, se faltavam 900 ticks para a poção sumir e você entrou 410 ticks depois, restam cerca de 490 ticks. Quando o jogo não informa a duração, o plugin usa 300 ticks como prazo provisório. Perto do fim, o cliente do dono confere se o mesmo item permanece no chão antes de renovar o prazo. A marca só aparece quando o seu cliente consegue ver o item no piso correspondente.
 
-Se a marca sumir, confira o mundo, a party, a visibilidade do item e as duas opções de sincronização. Se o item aparece e o histórico fica vazio, verifique **Compartilhar coletas** em quem pegou e **Histórico de coletas** em quem consulta. O grupo recebe mensagens de drops e coletas. O histórico serve para coordenar a equipe.
+### Ler o painel lateral
+
+Clique no ícone do frasco dourado. Se Ana pegar dois peixes em ações separadas, o painel mostra o nome dela, o peixe com **×2** e dois horários no relógio local. Se ela também pegar uma poção, o total passa a três coletas e uma jogadora. O painel guarda os últimos 60 eventos. **Limpar histórico** apaga a sua lista local e preserva as marcações do chão e as listas dos colegas.
+
+### Confirmar uma coleta
+
+Quando o iron recupera o próprio item, a coleta fica fora do histórico. Para registrar uma coleta de uma conta normal, o cliente procura um único dono e uma única entrada daquele item no piso. Depois de **Take**, confirma o aumento no inventário e a redução da pilha ou o desaparecimento no chão, com o jogador no piso. A tentativa expira em 20 ticks. Depois da primeira mudança, a segunda precisa chegar até o tick seguinte. Itens iguais misturados, outro clique ou atraso podem impedir a confirmação.
+
+Se a marca sumir, confira o mundo, a party, a visibilidade do item e **Sincronizar itens no chão** nos dois clientes. Se o item aparece e o histórico fica vazio, verifique **Compartilhar coletas** em quem pegou e **Histórico de coletas** em quem consulta. O grupo recebe mensagens de drops e coletas. O histórico serve para coordenar a equipe.
 
 ## Teste com duas contas
 
