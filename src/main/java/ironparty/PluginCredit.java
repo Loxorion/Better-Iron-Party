@@ -17,10 +17,10 @@ final class PluginCredit
 	static JButton create()
 	{
 		JButton link = new JButton(IronPartyConfig.CREDIT);
-		link.setHorizontalAlignment(SwingConstants.RIGHT);
+		link.setHorizontalAlignment(SwingConstants.CENTER);
 		link.setFont(link.getFont().deriveFont(Font.PLAIN, 10f));
 		link.setForeground(new Color(160, 165, 172));
-		link.setBorder(BorderFactory.createEmptyBorder(5, 0, 2, 2));
+		link.setBorder(BorderFactory.createEmptyBorder(24, 0, 8, 0));
 		link.setContentAreaFilled(false);
 		link.setBorderPainted(false);
 		link.setOpaque(false);

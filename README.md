@@ -1,12 +1,8 @@
 # Better Iron Party
 
-[English](#english) · [Português](#pt-br) · [Español](#es)
+[English](README.md) · [Português](README.pt-BR.md) · [Español](README.es.md)
 
-<a id="english"></a>
-
-## English
-
-Open RuneLite → Configuration, search for **Better Iron Party**, then open its settings. In **Language / Idioma**, choose **English** (default), **Português** or **Español**. Each plugin remembers its own choice. Switch languages without leaving the party. RuneLite supplies the English settings labels. Use the same labels in the guides below to find each switch.
+Open RuneLite → Configuration, search for **Better Iron Party**, then open its settings. In **Language / Idioma**, choose **English** (default), **Português** or **Español**. Each plugin remembers its own choice. Switch languages without leaving the party. The settings panel follows the selection while the plugin is active. Hover over a setting for help.
 
 Click **Developed by LoxorionIron** at the bottom of the sidebar to open this version's source on GitHub. Hover over the credit in Configuration to see its URL.
 
@@ -168,85 +164,34 @@ RuneLite Party supplies the sender identity and display name. Each client resolv
 
 Use Gradle 8 and a JDK supporting Java 11. From the repository root run `gradle clean test jar`. The JAR is written to `build/libs/`. See [LICENSE](LICENSE) for distribution terms.
 
-<a id="pt-br"></a>
+## Language test
 
-## Português
+Switch to Português, hover over the first checkbox and check that the tooltip explains Take in Portuguese. Select English again. Your previous priority and the items in your sidebar should still be there.
 
-### Preparar o grupo
+## Settings reference
 
-1. Cada participante ativa **Party** e **Better Iron Party**. Entrem na mesma RuneLite Party e no mesmo mundo. O grupo formado dentro da raid por si só não transmite os dados.
-2. Na engrenagem do Better Iron Party, escolha **Language / Idioma → Português**. O painel e as indicações de dono mudam de idioma. Os nomes dos itens, jogadores e ações do jogo são preservados.
-3. Para testar, um iron usa **Drop** em uma poção, parado em um piso vazio. Quando o item ficar visível, o dono vê só o nome do item. O colega vê também o nome do iron. Clique com o botão direito para conferir antes de pegar.
-4. Clique no crédito no rodapé do painel lateral para abrir o código no GitHub. Passe o mouse sobre o crédito das configurações para consultar o endereço.
+### Quick settings
 
-### Escolher como pegar itens
+| Setting | Default | How it works |
+| --- | --- | --- |
+| Language / Idioma | English | Plugin display language / Idioma do plugin / Idioma del complemento |
+| Change Take priority | On | Turn off to leave Take in its normal position for every account, including irons |
+| Protect party drops | On | Move Take below Walk here for another iron's drops |
+| Protect other items as iron | On | Also deprioritize other players' ground items on iron accounts |
+| Shift override | On | Hold Shift to restore the usual Take priority |
+| Mark drop tiles | On | Outline tiles containing iron drops |
+| Ground labels | On | Show the item and its owner above the tile |
+| Right-click names | On | Add the iron's name to the ground menu |
+| Share pickups | On | Share your confirmed pickups with all RuneLite party members |
+| Pickup history | On | Show pickups by everyone in this RuneLite party |
+| Share iron drops | On | Announce your matching iron drops and removals to the party |
+| Sync existing drops | On | Request and resend active iron drops when a client joins or loads a room |
 
-Para manter a ordem habitual do menu e ver as marcações, desligue **Change Take priority**. As preferências individuais continuam salvas. Para proteger o drop de outro iron, ligue essa opção e **Protect party drops**. Confira se **Walk here** aparece antes de **Take**. Com **Shift override**, segure Shift antes de abrir o menu para recuperar a prioridade normal temporariamente.
-
-| Opção | Efeito |
-| --- | --- |
-| Protect other items as iron | Na conta iron, também reduz a prioridade de itens de terceiros que ficaram fora da lista sincronizada. Desative para limitar a proteção aos drops rastreados. |
-| Mark drop tiles | Contorna o piso do item. Desative se preferir só os nomes. |
-| Ground labels | Exibe o item no chão e identifica o dono para os colegas. |
-| Right-click names | Acrescenta o dono ao alvo de Take no menu. |
-| Share iron drops | Anuncia ao grupo os drops rastreados do iron e suas remoções. |
-| Sync existing drops | Solicita e reenvia drops ativos ao entrar no grupo ou carregar uma sala. Mantenha ligado nos dois clientes para chegadas tardias. |
-| Share pickups | Envia as coletas confirmadas do jogador normal para a party. |
-| Pickup history | Abre o histórico no painel lateral. O botão Limpar histórico apaga a lista local. |
-
-### Conferir quem pegou
-
-O painel guarda até 60 eventos e agrupa por jogador e depois por item. Duas coletas de tubarão pelo mesmo jogador aparecem juntas com dois horários locais. O contador representa eventos. Quando o iron recolhe o próprio item, o histórico ignora a ação.
-
-O cliente procura um único dono e uma única entrada daquele item no piso. Depois de **Take**, confirma o aumento no inventário e a redução da pilha ou o desaparecimento no chão, com o jogador no piso. A tentativa expira em 20 ticks. Depois da primeira mudança, a segunda precisa chegar até o tick seguinte. Itens iguais misturados, outro clique ou atraso podem impedir a confirmação.
-
-Se a marca sumir, confira o mundo, a party, a visibilidade do item e as duas opções de sincronização. Se o item aparece e o histórico fica vazio, verifique **Share pickups** em quem pegou e **Pickup history** em quem consulta. O grupo recebe mensagens de drops e coletas. O histórico serve para coordenar a equipe.
-
-[↑ Idiomas](#english)
-
-<a id="es"></a>
-
-## Español
-
-### Preparar el grupo
-
-1. Activa **Party** y **Better Iron Party** en cada cliente. Entra en el mismo mundo y en la misma RuneLite Party que tus compañeros. El grupo del juego por sí solo no comparte esos datos.
-2. Abre el engranaje del plugin y elige **Language / Idioma → Español**. Cambian el panel y las indicaciones del propietario. Se conservan los nombres de jugadores, objetos y acciones del juego.
-3. Pide a un iron que use **Drop** con una poción, sin moverse en una casilla vacía. Cuando sea visible, el dueño verá solo el objeto. Los demás verán también el nombre del iron. Comprueba el menú con clic derecho.
-4. Haz clic en la firma del panel lateral para abrir el código en GitHub. En la configuración, coloca el cursor sobre la firma para consultar la dirección.
-
-### Controlar la prioridad de Take
-
-Desactiva **Change Take priority** para conservar el menú habitual y las etiquetas. El plugin guarda las preferencias individuales. Para proteger los objetos de otros irons, activa esa opción y **Protect party drops**. Comprueba que **Walk here** aparezca antes de **Take**. Con **Shift override**, mantén Shift antes de abrir el menú para recuperar la prioridad normal temporalmente.
-
-| Opción | Efecto |
-| --- | --- |
-| Protect other items as iron | En cuentas iron, también baja la prioridad de objetos ajenos sin registro compartido. Desactívala para proteger solo los objetos registrados. |
-| Mark drop tiles | Dibuja el contorno de la casilla. |
-| Ground labels | Muestra el objeto en el suelo y su dueño a los compañeros. |
-| Right-click names | Añade el propietario al objetivo de Take en el menú. |
-| Share iron drops | Comunica al grupo los objetos registrados que deja el iron y sus retiradas. |
-| Sync existing drops | Solicita y reenvía objetos activos al entrar en el grupo o cargar una sala. Actívala en ambos clientes si llegan en momentos distintos. |
-| Share pickups | Envía al grupo las recogidas confirmadas de la cuenta normal. |
-| Pickup history | Muestra el historial lateral. Borrar historial limpia la lista local. |
-
-### Comprobar quién recogió un objeto
-
-El panel guarda hasta 60 eventos y agrupa primero por jugador y luego por objeto. Dos recogidas de tiburón del mismo jugador muestran dos horas locales. El contador mide eventos. Si el iron recupera su propio objeto, se omite esa acción.
-
-El cliente busca un único dueño y una única entrada de ese objeto en la casilla. Tras **Take**, comprueba el aumento en el inventario y la disminución o desaparición en el suelo con el jugador en esa casilla. El intento caduca a los 20 ticks. Una vez observado un cambio, el otro debe llegar como máximo en el tick siguiente. Objetos idénticos mezclados, otro clic o retrasos pueden impedir la confirmación.
-
-Si falta la marca, comprueba el mundo, la party, la visibilidad y las dos opciones de sincronización. Si ves el objeto pero falta el registro, revisa **Share pickups** en quien lo recogió y **Pickup history** en quien consulta. Los mensajes compartidos sobre objetos y recogidas sirven para coordinar al grupo.
-
-## Support · Apoie · Apoya
+## Support
 
 [![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=222222)](https://streamlabs.com/loxorion) &nbsp; [Twitch · Loxorion](https://www.twitch.tv/Loxorion) · [Official site · Loxorion.com](https://www.loxorion.com)
 
-**English** — Thanks for following the channel, subscribing on Twitch and supporting the project. Every coffee helps me set aside time to test fixes and improve these guides.
-
-**Português** — Obrigado por seguir o canal, se inscrever, dar sub na Twitch e contribuir com o projeto. Cada cafezinho me ajuda a dedicar mais tempo aos testes e aos guias da comunidade.
-
-**Español** — Gracias por seguir el canal, suscribirte, regalar subs en Twitch y contribuir al proyecto. Cada café me ayuda a dedicar más tiempo a las pruebas y a mejorar estas guías.
+Thanks for following the channel, subscribing on Twitch and supporting the project. Every coffee helps me set aside time to test fixes and improve these guides.
 
 ---
 

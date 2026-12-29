@@ -1,0 +1,87 @@
+# Better Iron Party
+
+[English](README.md) · [Português](README.pt-BR.md) · [Español](README.es.md)
+
+### Comprobar el cambio
+
+Con el complemento activo elige **Language / Idioma → Español**. La primera línea cambia a **Idioma**. Pasa el cursor sobre la siguiente opción para leer la ayuda. La preferencia se guarda en el perfil.
+
+### Preparar el grupo
+
+1. Activa **Party** y **Better Iron Party** en cada cliente. Entra en el mismo mundo y en la misma RuneLite Party que tus compañeros. El grupo del juego por sí solo no comparte esos datos.
+2. Abre el engranaje del plugin y elige **Language / Idioma → Español**. Cambian el panel y las indicaciones del propietario. Se conservan los nombres de jugadores, objetos y acciones del juego.
+3. Pide a un iron que use **Drop** con una poción, sin moverse en una casilla vacía. Cuando sea visible, el dueño verá solo el objeto. Los demás verán también el nombre del iron. Comprueba el menú con clic derecho.
+4. Haz clic en la firma del panel lateral para abrir el código en GitHub. En la configuración, coloca el cursor sobre la firma para consultar la dirección.
+
+### Controlar la prioridad de Take
+
+Desactiva **Cambiar prioridad de Take** para conservar el menú habitual y las etiquetas. El plugin guarda las preferencias individuales. Para proteger los objetos de otros irons, activa esa opción y **Proteger objetos del grupo**. Comprueba que **Walk here** aparezca antes de **Take**. Con **Omitir con Shift**, mantén Shift antes de abrir el menú para recuperar la prioridad normal temporalmente.
+
+| Opción | Efecto |
+| --- | --- |
+| Proteger otros objetos en iron | En cuentas iron, también baja la prioridad de objetos ajenos sin registro compartido. Desactívala para proteger solo los objetos registrados. |
+| Marcar casillas de objetos | Dibuja el contorno de la casilla. |
+| Etiquetas en el suelo | Muestra el objeto en el suelo y su dueño a los compañeros. |
+| Dueño en el menú | Añade el propietario al objetivo de Take en el menú. |
+| Compartir objetos del iron | Comunica al grupo los objetos registrados que deja el iron y sus retiradas. |
+| Sincronizar objetos del suelo | Solicita y reenvía objetos activos al entrar en el grupo o cargar una sala. Actívala en ambos clientes si llegan en momentos distintos. |
+| Compartir recogidas | Envía al grupo las recogidas confirmadas de la cuenta normal. |
+| Historial de recogidas | Muestra el historial lateral. Borrar historial limpia la lista local. |
+
+### Comprobar quién recogió un objeto
+
+El panel guarda hasta 60 eventos y agrupa primero por jugador y luego por objeto. Dos recogidas de tiburón del mismo jugador muestran dos horas locales. El contador mide eventos. Si el iron recupera su propio objeto, se omite esa acción.
+
+El cliente busca un único dueño y una única entrada de ese objeto en la casilla. Tras **Take**, comprueba el aumento en el inventario y la disminución o desaparición en el suelo con el jugador en esa casilla. El intento caduca a los 20 ticks. Una vez observado un cambio, el otro debe llegar como máximo en el tick siguiente. Objetos idénticos mezclados, otro clic o retrasos pueden impedir la confirmación.
+
+Si falta la marca, comprueba el mundo, la party, la visibilidad y las dos opciones de sincronización. Si ves el objeto pero falta el registro, revisa **Compartir recogidas** en quien lo recogió y **Historial de recogidas** en quien consulta. Los mensajes compartidos sobre objetos y recogidas sirven para coordinar al grupo.
+
+## Prueba con dos cuentas
+
+Utiliza un objeto barato en una casilla vacía. Espera a que el iron aparezca en la lista de la Party, elige **Drop** a mano y permanece en la misma posición durante tres ticks. Con la protección activa, comprueba en la cuenta normal que caminar aparezca encima de Take. Prueba una recogida acordada con Shift. El dueño puede recuperar otro objeto para verificar que el historial omite esa devolución. Al cambiar de sala, espera tres ticks para la solicitud de sincronización. Se conserva la duración restante. Recoger de una vez una pila de 50 flechas genera un registro.
+
+## Resolver problemas
+
+| Síntoma | Qué comprobar |
+| --- | --- |
+| La marca desaparece al cambiar de sala | Comprueba que el objeto siga visible y el dueño conectado. Desactiva y vuelve a activar la sincronización en ambos clientes para pedir una actualización. |
+| El dueño aparece pero el menú no cambia | Revisa la prioridad de Take, la protección del grupo y Shift. Comprueba si otro complemento reordena el menú. |
+| Aparecen varios dueños | Separa objetos idénticos en casillas distintas y repite la prueba de uno en uno. |
+| El historial se vació al cambiar de mundo | La lista dura una sesión. Se limpia al cambiar de mundo o de Party, volver al inicio de sesión o desactivar el complemento. |
+
+## Mensajes y privacidad
+
+RuneLite Party identifica al remitente. El grupo recibe el mundo, las coordenadas, la planta, el ID del objeto, un identificador temporal, la duración restante y los avisos de retirada. Al sincronizar, el cliente indica su mundo. La confirmación de recogida incluye el identificador del dueño en la Party y el del objeto registrado. El inventario se compara localmente. El historial se guarda en memoria y el complemento no envía capturas de pantalla. Puedes desactivar por separado el envío de objetos y recogidas.
+
+## Compilar y comprobar
+
+Con Gradle 8 y un JDK compatible con Java 11 ejecuta `gradle clean test jar`. El JAR se guarda en `build/libs/`. Si falta la opción de idioma, comprueba la versión y reinicia el cliente después de actualizar.
+
+## Referencia de opciones
+
+### Opciones iniciales
+
+| Opción | Valor inicial | Cómo funciona |
+| --- | --- | --- |
+| Idioma | English | Idioma del panel y los mensajes. |
+| Cambiar prioridad de Take | Sí | Desactiva esta opción para conservar la posición normal de Take en todas las cuentas, incluidas las iron. |
+| Proteger objetos del grupo | Sí | Coloca Take debajo de Walk here para objetos de otro iron del grupo. |
+| Proteger otros objetos en iron | Sí | En una cuenta iron, también reduce la prioridad de objetos ajenos del suelo. |
+| Omitir con Shift | Sí | Mantén Shift para recuperar la prioridad normal de Take. |
+| Marcar casillas de objetos | Sí | Dibuja el borde de las casillas con objetos de un iron. |
+| Etiquetas en el suelo | Sí | Muestra el objeto y el dueño en la casilla. En tus objetos solo ves el nombre del objeto. |
+| Dueño en el menú | Sí | Añade el nombre del iron al menú del suelo. |
+| Compartir recogidas | Sí | Envía tus recogidas confirmadas a la Party de RuneLite. |
+| Historial de recogidas | Sí | Muestra en el panel las recogidas de los miembros de la Party. |
+| Compartir objetos del iron | Sí | Avisa al grupo cuando el iron deja o retira un objeto registrado. |
+| Sincronizar objetos del suelo | Sí | Solicita y reenvía objetos activos al entrar en el grupo o cargar una sala. |
+
+## Apoya el proyecto
+
+[![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=222222)](https://streamlabs.com/loxorion) &nbsp; [Twitch · Loxorion](https://www.twitch.tv/Loxorion) · [Sitio oficial · Loxorion.com](https://www.loxorion.com)
+
+Gracias por seguir el canal, suscribirte, regalar subs en Twitch y contribuir al proyecto. Cada café me ayuda a dedicar más tiempo a las pruebas y a mejorar estas guías.
+
+---
+
+<sub>[Developed by LoxorionIron](https://github.com/Loxorion/Better-Iron-Party)</sub>

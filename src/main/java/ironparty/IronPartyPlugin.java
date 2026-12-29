@@ -28,6 +28,8 @@ import net.runelite.client.util.Text;
 )
 public class IronPartyPlugin extends Plugin
 {
+	private final SettingsLanguage settingsLanguage = new SettingsLanguage();
+
 	@Inject private IronPartyConfig config;
 	@Inject private IronHistory history;
 	@Inject private Client client;
@@ -90,6 +92,7 @@ public class IronPartyPlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
+		settingsLanguage.start(client.getCanvas());
 		ws.registerMessage(IronPartyDrop.class);
 		ws.registerMessage(IronPartyPickup.class);
 		ws.registerMessage(IronPartySync.class);
@@ -102,6 +105,7 @@ public class IronPartyPlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
+		settingsLanguage.stop();
 		running = false;
 		history.stop();
 		ws.unregisterMessage(IronPartySync.class);
