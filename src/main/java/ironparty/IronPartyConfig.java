@@ -3,12 +3,16 @@ package ironparty;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
-import net.runelite.client.config.ConfigSection;
 
 @ConfigGroup("betterironparty")
 public interface IronPartyConfig extends Config
 {
-	String CREDIT = "Develope by LoxorionIron.";
+	@ConfigItem(keyName = "language", name = "Language / Idioma", position = -10,
+		description = "Plugin display language / Idioma do plugin / Idioma del complemento")
+	default UiLanguage language()
+	{
+		return UiLanguage.ENGLISH;
+	}
 
 	@ConfigItem(keyName = "takePriority", name = "Change Take priority", description = "Turn off to leave Take in its normal position for every account, including irons", position = -1)
 	default boolean takePriority() { return true; }
@@ -43,6 +47,12 @@ public interface IronPartyConfig extends Config
 	@ConfigItem(keyName = "syncDrops", name = "Sync existing drops", description = "Request and resend active iron drops when a client joins or loads a room", position = 9)
 	default boolean syncDrops() { return true; }
 
-	@ConfigSection(name = CREDIT, description = "Better Iron Party", position = 100, closedByDefault = true)
-	String credit = "credit";
+	String CREDIT = "Developed by LoxorionIron";
+	String REPOSITORY = "https://github.com/Loxorion/Better-Iron-Party";
+
+	// RuneLite displays a void item as a label without an editor or section toggle.
+	@ConfigItem(keyName = "developerCredit", name = CREDIT, description = "Source code: " + REPOSITORY, position = 1000)
+	default void developerCredit()
+	{
+	}
 }

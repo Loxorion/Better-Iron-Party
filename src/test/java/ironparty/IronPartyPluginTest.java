@@ -64,6 +64,7 @@ public class IronPartyPluginTest
 		when(item.getOwnership()).thenReturn(TileItem.OWNERSHIP_SELF);
 		when(player.getWorldLocation()).thenReturn(new WorldPoint(1005, 2007, 0));
 		when(tile.getWorldLocation()).thenReturn(new WorldPoint(1005, 2007, 0));
+		when(config.language()).thenReturn(UiLanguage.ENGLISH);
 		when(config.menu()).thenReturn(true);
 		when(config.protect()).thenReturn(true);
 		when(config.shift()).thenReturn(true);

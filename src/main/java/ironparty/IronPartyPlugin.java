@@ -93,6 +93,7 @@ public class IronPartyPlugin extends Plugin
 		ws.registerMessage(IronPartyDrop.class);
 		ws.registerMessage(IronPartyPickup.class);
 		ws.registerMessage(IronPartySync.class);
+		history.setLanguage(config.language());
 		if (config.history()) history.start();
 		running = true;
 		overlays.add(labels);
@@ -127,6 +128,7 @@ public class IronPartyPlugin extends Plugin
 	public void onConfigChanged(ConfigChanged event)
 	{
 		if (!"betterironparty".equals(event.getGroup()) || !running) return;
+		if ("language".equals(event.getKey())) history.setLanguage(config.language());
 		if ("history".equals(event.getKey()))
 		{
 			if (config.history()) history.start();
@@ -503,7 +505,7 @@ public class IronPartyPlugin extends Plugin
 			{
 				continue;
 			}
-			String label = groundLabel(client.getItemDefinition(item.getId()).getName(),
+			String label = groundLabel(config.language(), client.getItemDefinition(item.getId()).getName(),
 				items.get(item.getId()).containsKey(party.getLocalMember().getMemberId()), owners);
 			Point pos = Perspective.getCanvasTextLocation(client, g, tile.getLocalLocation(), label, 0);
 			if (pos != null)
@@ -534,7 +536,7 @@ public class IronPartyPlugin extends Plugin
 				String owners = names(items.get(entry.getIdentifier()));
 				if (!owners.isEmpty() && !items.get(entry.getIdentifier()).containsKey(party.getLocalMember().getMemberId()))
 				{
-					entry.setTarget(entry.getTarget() + " <col=ffc56a>[Iron: " + owners + "]</col>");
+					entry.setTarget(entry.getTarget() + " <col=ffc56a>[" + config.language().text("Iron: ") + owners + "]</col>");
 				}
 			}
 		}
@@ -542,7 +544,12 @@ public class IronPartyPlugin extends Plugin
 
 	static String groundLabel(String item, boolean mine, String names)
 	{
-		return mine ? item : item + " - Iron: " + names;
+		return groundLabel(UiLanguage.ENGLISH, item, mine, names);
+	}
+
+	private static String groundLabel(UiLanguage language, String item, boolean mine, String names)
+	{
+		return mine ? item : item + " - " + language.text("Iron: ") + names;
 	}
 
 	private boolean isTake(MenuEntry entry)

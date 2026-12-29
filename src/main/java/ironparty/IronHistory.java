@@ -14,6 +14,20 @@ class IronHistory
 	private NavigationButton button;
 	private JPanel rows;
 	private JLabel count;
+	private JButton reset;
+	private UiLanguage language = UiLanguage.ENGLISH;
+
+	void setLanguage(UiLanguage next)
+	{
+		SwingUtilities.invokeLater(() -> {
+			language = next;
+			if (rows != null)
+			{
+				reset.setText(language.text("Clear history"));
+				renderRows();
+			}
+		});
+	}
 
 
 	void start()
@@ -30,16 +44,12 @@ class IronHistory
 			header.add(title, BorderLayout.NORTH);
 			count = new JLabel();
 			header.add(count, BorderLayout.CENTER);
-			JButton reset = new JButton("Clear history");
+			reset = new JButton(language.text("Clear history"));
 			reset.addActionListener(e -> clearRows());
 			header.add(reset, BorderLayout.SOUTH);
 			panel.add(header, BorderLayout.NORTH);
 			panel.add(rows, BorderLayout.CENTER);
-			JLabel credit = new JLabel(IronPartyConfig.CREDIT, SwingConstants.RIGHT);
-			credit.setFont(credit.getFont().deriveFont(Font.PLAIN, 10f));
-			credit.setForeground(new Color(150, 154, 160));
-			credit.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
-			panel.add(credit, BorderLayout.SOUTH);
+			panel.add(PluginCredit.create(), BorderLayout.SOUTH);
 			clearRows();
 			button = NavigationButton.builder().tooltip("Better Iron Party").icon(icon()).panel(panel).build();
 			toolbar.addNavigation(button);
@@ -82,7 +92,7 @@ class IronHistory
 	private void clearRows()
 	{
 		recent.clear();
-		count.setText("Waiting for party pickups");
+		count.setText(language.text("Waiting for party pickups"));
 		rows.removeAll();
 		rows.revalidate();
 		rows.repaint();
@@ -122,7 +132,8 @@ class IronHistory
 		if (rows == null) return;
 		rows.removeAll();
 		var groups = group(recent);
-		count.setText("Pickups   " + recent.size() + "     Players   " + groups.size());
+		count.setText(recent.isEmpty() ? language.text("Waiting for party pickups")
+			: language.text("Pickups") + "  " + recent.size() + "   " + language.text("Players") + "  " + groups.size());
 		for (var items : groups.values())
 		{
 			Pickup latest = items.values().iterator().next().get(0);
