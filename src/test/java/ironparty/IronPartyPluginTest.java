@@ -5,6 +5,7 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
 import net.runelite.api.vars.AccountType;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.party.*;
 import net.runelite.client.party.events.UserPart;
@@ -16,6 +17,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
+import static org.junit.Assert.assertEquals;
 import static org.mockito.Mockito.*;
 
 @RunWith(MockitoJUnitRunner.Silent.class)
@@ -51,6 +53,7 @@ public class IronPartyPluginTest
 		when(party.isInParty()).thenReturn(true);
 		when(party.getLocalMember()).thenReturn(local);
 		when(local.getMemberId()).thenReturn(1L);
+		when(local.getDisplayName()).thenReturn("Alex");
 		when(party.getPartyId()).thenReturn(10L);
 		when(view.getBaseX()).thenReturn(1000);
 		when(view.getBaseY()).thenReturn(2000);
@@ -78,12 +81,28 @@ public class IronPartyPluginTest
 
 	private void drop()
 	{
+		clickDrop(0, item.getId());
+		plugin.onItemSpawned(new ItemSpawned(tile, item));
+	}
+
+	private void clickDrop(int slot, int id)
+	{
 		MenuOptionClicked click = mock(MenuOptionClicked.class);
 		when(click.getMenuOption()).thenReturn("Drop");
 		when(click.getWidgetId()).thenReturn(InterfaceID.Inventory.ITEMS);
-		when(click.getItemId()).thenReturn(385);
+		when(click.getParam0()).thenReturn(slot);
+		when(click.getItemId()).thenReturn(id);
 		plugin.onMenuOptionClicked(click);
-		plugin.onItemSpawned(new ItemSpawned(tile, item));
+	}
+
+	private void selectItem(int id, String name)
+	{
+		ItemComposition definition = mock(ItemComposition.class);
+		when(definition.getName()).thenReturn(name);
+		when(client.getItemDefinition(id)).thenReturn(definition);
+		when(item.getId()).thenReturn(id);
+		when(take.getIdentifier()).thenReturn(id);
+		when(take.getTarget()).thenReturn(name);
 	}
 
 	private void receive(long id, String name)
@@ -410,13 +429,137 @@ public class IronPartyPluginTest
 	}
 
 	@Test
-	public void ownDropHasNoSuffixAndKeepsTake()
+	public void ownSpadeShowsNameInBothPlacesAndKeepsTakePriority()
 	{
+		selectItem(ItemID.SPADE, "Spade");
+		when(local.getDisplayName()).thenReturn(null);
+		when(player.getName()).thenReturn("Alex");
 		drop();
+		Menu actions = mock(Menu.class);
+		when(client.getMenu()).thenReturn(actions);
+		when(actions.getMenuEntries()).thenReturn(new MenuEntry[]{take});
+		plugin.onPostMenuSort(new PostMenuSort());
+		verify(take, never()).setDeprioritized(true);
+		menu();
+		verify(take).setTarget("Spade <col=ffc56a>[Iron: Alex]</col>");
+		assertEquals("Spade - Iron: Alex", plugin.groundLabel(tile.getWorldLocation(), ItemID.SPADE));
+	}
+
+	@Test
+	public void localAndRemoteFoodOwnersAppearTogetherUntilRemoval()
+	{
+		selectItem(ItemID.SHARK, "Shark");
+		when(config.language()).thenReturn(UiLanguage.PORTUGUESE);
+		drop();
+		receive(2, "Ben");
+		menu();
+		verify(take).setTarget("Shark <col=ffc56a>[Ironman: Alex, Ben]</col>");
+		assertEquals("Shark - Ironman: Alex, Ben", plugin.groundLabel(tile.getWorldLocation(), ItemID.SHARK));
+		plugin.onItemDespawned(new ItemDespawned(tile, item));
+		assertEquals("Shark - Ironman: Ben", plugin.groundLabel(tile.getWorldLocation(), ItemID.SHARK));
+		plugin.onUserPart(new UserPart(2));
+		assertEquals("", plugin.groundLabel(tile.getWorldLocation(), ItemID.SHARK));
+	}
+
+	@Test
+	public void publicXericsAidRequiresMatchingDropAndInventoryLoss()
+	{
+		int id = ItemID.RAIDS_VIAL_XERICAID_4;
+		selectItem(id, "Xeric's aid (4)");
+		when(client.getAccountType()).thenReturn(AccountType.GROUP_IRONMAN);
+		when(item.getOwnership()).thenReturn(TileItem.OWNERSHIP_NONE);
+		ItemContainer bag = mock(ItemContainer.class);
+		when(client.getItemContainer(InventoryID.INVENTORY)).thenReturn(bag);
+		when(bag.getItem(6)).thenReturn(new Item(id, 1));
+		when(bag.count(id)).thenReturn(1);
+		clickDrop(6, -1);
+		plugin.onItemSpawned(new ItemSpawned(tile, item));
+		plugin.onGameTick(new GameTick());
 		menu();
 		verify(take, never()).setTarget(anyString());
-		org.junit.Assert.assertEquals("Shark", IronPartyPlugin.groundLabel("Shark", true, "Ali"));
-		org.junit.Assert.assertEquals("Shark - Iron: Ali", IronPartyPlugin.groundLabel("Shark", false, "Ali"));
+		verify(party, never()).send(any());
+		when(bag.getItem(6)).thenReturn(null);
+		when(bag.count(id)).thenReturn(0);
+		when(client.getTickCount()).thenReturn(1);
+		plugin.onGameTick(new GameTick());
+		verify(party).send(argThat((IronPartyDrop d) -> d.itemId == id && !d.removed));
+		assertEquals("Xeric's aid (4) - Iron: Alex", plugin.groundLabel(tile.getWorldLocation(), id));
+		when(take.getType()).thenReturn(MenuAction.GROUND_ITEM_FIRST_OPTION);
+		when(take.getOption()).thenReturn("<col=ffffff>Take</col>");
+		menu();
+		verify(take).setTarget(contains("[Iron: Alex]"));
+	}
+
+	@Test
+	public void publicDropWithoutInventoryLossExpiresAndCannotClaimAnotherItem()
+	{
+		ItemContainer bag = mock(ItemContainer.class);
+		when(client.getItemContainer(InventoryID.INVENTORY)).thenReturn(bag);
+		when(bag.getItem(0)).thenReturn(new Item(ItemID.SHARK, 1));
+		when(bag.count(ItemID.SHARK)).thenReturn(1);
+		when(item.getOwnership()).thenReturn(TileItem.OWNERSHIP_NONE);
+		when(config.syncDrops()).thenReturn(false);
+		drop();
+		when(bag.getItem(0)).thenReturn(null);
+		plugin.onGameTick(new GameTick());
+		verify(party, never()).send(any());
+		when(client.getTickCount()).thenReturn(4);
+		when(bag.count(ItemID.SHARK)).thenReturn(0);
+		plugin.onGameTick(new GameTick());
+		menu();
+		verify(take, never()).setTarget(anyString());
+		verify(party, never()).send(any());
+	}
+
+	@Test
+	public void remoteSpadeAppearsOnBothLabelsWithoutDuplicatingTheMenuSuffix()
+	{
+		selectItem(ItemID.SPADE, "Spade");
+		when(client.getAccountType()).thenReturn(AccountType.NORMAL);
+		PartyMember member = mock(PartyMember.class);
+		when(member.getDisplayName()).thenReturn("<img=2>Ben");
+		when(party.getMemberById(2L)).thenReturn(member);
+		IronPartyDrop msg = new IronPartyDrop(490, 1005, 2007, 0, ItemID.SPADE, false);
+		msg.setMemberId(2L);
+		plugin.onIronPartyDrop(msg);
+		assertEquals("Spade - Iron: Ben", plugin.groundLabel(tile.getWorldLocation(), ItemID.SPADE));
+		String target = "Spade <col=ffc56a>[Iron: Ben]</col>";
+		menu();
+		when(take.getTarget()).thenReturn(target);
+		menu();
+		verify(take).setTarget(target);
+		verify(take, times(1)).setTarget(anyString());
+	}
+
+	@Test
+	public void repeatedDropsStayMarkedUntilLastCopyIsGone()
+	{
+		selectItem(ItemID.SHARK, "Shark");
+		TileItem second = mock(TileItem.class);
+		when(second.getId()).thenReturn(ItemID.SHARK);
+		when(second.getOwnership()).thenReturn(TileItem.OWNERSHIP_GROUP);
+		clickDrop(2, ItemID.SHARK);
+		clickDrop(3, ItemID.SHARK);
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(1006, 2007, 0));
+		plugin.onItemSpawned(new ItemSpawned(tile, item));
+		plugin.onItemSpawned(new ItemSpawned(tile, second));
+		plugin.onItemDespawned(new ItemDespawned(tile, item));
+		assertEquals("Shark - Iron: Alex", plugin.groundLabel(tile.getWorldLocation(), ItemID.SHARK));
+		plugin.onItemDespawned(new ItemDespawned(tile, second));
+		assertEquals("", plugin.groundLabel(tile.getWorldLocation(), ItemID.SHARK));
+	}
+
+	@Test
+	public void increasedStackMatchesDropButExamineIsUntouched()
+	{
+		selectItem(ItemID.COINS, "Coins");
+		clickDrop(0, ItemID.COINS);
+		plugin.onItemQuantityChanged(new ItemQuantityChanged(item, tile, 12, 20));
+		assertEquals("Coins - Iron: Alex", plugin.groundLabel(tile.getWorldLocation(), ItemID.COINS));
+		when(take.getType()).thenReturn(MenuAction.EXAMINE_ITEM_GROUND);
+		when(take.getOption()).thenReturn("Examine");
+		menu();
+		verify(take, never()).setTarget(anyString());
 	}
 
 	@Test

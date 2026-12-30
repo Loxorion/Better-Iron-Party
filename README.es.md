@@ -12,7 +12,7 @@ Con el complemento activo elige **Language / Idioma → Español**. La primera l
 
 1. Activa **Party** y **Better Iron Party** en cada cliente. Entra en el mismo mundo y en la misma RuneLite Party que tus compañeros. El grupo del juego por sí solo no comparte esos datos.
 2. Abre el engranaje del plugin y elige **Language / Idioma → Español**. Cambian el panel y las indicaciones del propietario. Se conservan los nombres de jugadores, objetos y acciones del juego.
-3. Pide a un iron que use **Drop** con una poción, sin moverse en una casilla vacía. Cuando sea visible, el dueño verá solo el objeto. Los demás verán también el nombre del iron. Comprueba el menú con clic derecho.
+3. Pide a un iron que use **Drop** con una pala en una casilla vacía. Si se llama Alex, tanto él como sus compañeros verán `Spade - Ironman: Alex` en el suelo y `Take Spade [Ironman: Alex]` en el menú cuando el objeto esté visible. Esto también se aplica a la comida, las pociones de Xeric y los demás objetos registrados.
 4. Haz clic en la firma del panel lateral para abrir el código en GitHub. En la configuración, coloca el cursor sobre la firma para consultar la dirección.
 
 ### Controlar la prioridad de Take
@@ -23,7 +23,7 @@ Desactiva **Cambiar prioridad de Take** para conservar el menú habitual y las e
 | --- | --- |
 | Proteger otros objetos en iron | En cuentas iron, también baja la prioridad de objetos ajenos sin registro compartido. Desactívala para proteger solo los objetos registrados. |
 | Marcar casillas de objetos | Dibuja el contorno de la casilla. |
-| Etiquetas en el suelo | Muestra el objeto en el suelo y su dueño a los compañeros. |
+| Etiquetas en el suelo | Muestra el objeto y el nombre de quien lo dejó, incluso al propio iron. |
 | Dueño en el menú | Añade el propietario al objetivo de Take en el menú. |
 | Compartir objetos del iron | Comunica al grupo los objetos registrados que deja el iron y sus retiradas. |
 | Sincronizar objetos del suelo | Solicita y reenvía objetos activos al entrar en el grupo o cargar una sala. Actívala en ambos clientes si llegan en momentos distintos. |
@@ -79,7 +79,7 @@ Con Gradle 8 y un JDK compatible con Java 11 ejecuta `gradle clean test jar`. El
 | Proteger otros objetos en iron | Sí | En una cuenta iron, también reduce la prioridad de objetos ajenos del suelo. |
 | Omitir con Shift | Sí | Mantén Shift para recuperar la prioridad normal de Take. |
 | Marcar casillas de objetos | Sí | Dibuja el borde de las casillas con objetos de un iron. |
-| Etiquetas en el suelo | Sí | Muestra el objeto y el dueño en la casilla. En tus objetos solo ves el nombre del objeto. |
+| Etiquetas en el suelo | Sí | Muestra el objeto y el nombre del iron en el suelo, incluso en tus propios objetos. |
 | Dueño en el menú | Sí | Añade el nombre del iron al menú del suelo. |
 | Compartir recogidas | Sí | Envía tus recogidas confirmadas a la Party de RuneLite. |
 | Historial de recogidas | Sí | Muestra en el panel las recogidas de los miembros de la Party. |

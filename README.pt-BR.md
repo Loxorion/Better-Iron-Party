@@ -12,7 +12,7 @@ Com o plugin ativo, escolha **Language / Idioma → Português**. A primeira lin
 
 1. Cada participante ativa **Party** e **Better Iron Party**. Entrem na mesma RuneLite Party e no mesmo mundo. O grupo formado dentro da raid por si só não transmite os dados.
 2. Na engrenagem do Better Iron Party, escolha **Language / Idioma → Português**. O painel e as indicações de dono mudam de idioma. Os nomes dos itens, jogadores e ações do jogo são preservados.
-3. Para testar, um iron usa **Drop** em uma poção, parado em um piso vazio. Quando o item ficar visível, o dono vê só o nome do item. O colega vê também o nome do iron. Clique com o botão direito para conferir antes de pegar.
+3. Para testar, peça ao iron que use **Drop** em uma pá num piso vazio. Se o iron se chama Alex, ele e os colegas verão `Spade - Ironman: Alex` no chão e `Take Spade [Ironman: Alex]` no clique direito assim que o item estiver visível. A mesma regra vale para comida, poções de Xeric e qualquer outro item rastreado.
 4. Clique no crédito no rodapé do painel lateral para abrir o código no GitHub. Passe o mouse sobre o crédito das configurações para consultar o endereço.
 
 ### Escolher como pegar itens
@@ -23,12 +23,14 @@ Para manter a ordem habitual do menu e ver as marcações, desligue **Alterar pr
 | --- | --- |
 | Proteger outros itens no iron | Na conta iron, também reduz a prioridade de itens de terceiros que ficaram fora da lista sincronizada. Desative para limitar a proteção aos drops rastreados. |
 | Marcar pisos dos itens | Contorna o piso do item. Desative se preferir só os nomes. |
-| Nomes no chão | Exibe o item no chão e identifica o dono para os colegas. |
+| Nomes no chão | Exibe o item e o nome de quem o soltou, inclusive para o próprio iron. |
 | Dono no clique direito | Acrescenta o dono ao alvo de Take no menu. |
 | Compartilhar drops do iron | Anuncia ao grupo os drops rastreados do iron e suas remoções. |
 | Sincronizar itens no chão | Solicita e reenvia drops ativos ao entrar no grupo ou carregar uma sala. Mantenha ligado nos dois clientes para chegadas tardias. |
 | Compartilhar coletas | Envia as coletas confirmadas do jogador normal para a party. |
 | Histórico de coletas | Abre o histórico no painel lateral. O botão Limpar histórico apaga a lista local. |
+
+O plugin verifica o ID e o piso do item por até três ticks após **Drop**, inclusive quando o item entra em uma pilha. Se o jogo não indicar dono, o plugin também verifica se o item saiu do espaço selecionado e se a quantidade total diminuiu no inventário. Se dois irons soltarem itens iguais no mesmo piso, os dois nomes aparecem juntos. O plugin não atribui itens a jogadores só por estarem próximos.
 
 ### Cheguei depois que o iron soltou o item
 
@@ -79,7 +81,7 @@ Com Gradle 8 e JDK compatível com Java 11, execute `gradle clean test jar`. Abr
 | Proteger outros itens no iron | Sim | Na conta iron, também reduz a prioridade de itens de outros jogadores no chão. |
 | Ignorar com Shift | Sim | Segure Shift para restaurar a prioridade normal de Take. |
 | Marcar pisos dos itens | Sim | Contorna os pisos com itens deixados por um iron. |
-| Nomes no chão | Sim | Mostra o item e o dono sobre o piso. Nos seus itens aparece só o nome do item. |
+| Nomes no chão | Sim | Mostra o item e o nome do iron no chão, inclusive nos seus próprios drops. |
 | Dono no clique direito | Sim | Mostra o nome do iron no menu do chão. |
 | Compartilhar coletas | Sim | Envia suas coletas confirmadas aos membros da Party do RuneLite. |
 | Histórico de coletas | Sim | Mostra no painel as coletas dos membros da Party. |

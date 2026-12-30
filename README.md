@@ -47,7 +47,7 @@ Open the plugin settings. If **Change Take priority** and **Sync existing drops*
 3. Once the item is visible to a teammate, check the label and right-click menu. Test with one item per tile before dropping a pile of supplies.
 4. If the iron wants it back, they can pick it up normally. Reclaiming their own item creates no pickup report.
 
-The drop detector uses the inventory action, item ID, position and game ownership. It works with manually dropped items beyond potions and food. Monster loot, items already on the floor when you joined and items from a player without the plugin can lack an owner label.
+The drop detector matches the inventory action, item ID and tile for any manually dropped item, including a spade, Xeric's aid, food or an addition to a stack. When the game provides no ownership flag, the item must also leave the selected slot and its total inventory count must decrease. Monster loot, items already on the floor when you joined and items from a player without the plugin can lack an owner label.
 
 ## Joining a room after a drop
 
@@ -72,7 +72,7 @@ Suppose **Alex** is an iron, **Sam** is a regular account and **Lee** is another
 
 | Player | Ground label | Menu and history |
 | --- | --- | --- |
-| Alex | `Raw monkfish` | No extra owner suffix or Take protection for their own tracked fish. Reclaiming it creates no report. |
+| Alex | `Raw monkfish - Iron: Alex` | `Take Raw monkfish [Iron: Alex]` keeps its usual priority. Reclaiming it creates no report. |
 | Sam | `Raw monkfish - Iron: Alex` | The owner's name appears on the Take entry. With protection enabled, walking has priority. A confirmed manual pickup can be reported under Sam's name. |
 | Lee | `Raw monkfish - Iron: Alex` | The tracked party drop is protected. Iron accounts do not send pickup reports. |
 | Party member without Better Iron Party | No Better Iron Party label | This client cannot supply the plugin's pickup confirmation. |
@@ -100,8 +100,8 @@ Open **RuneLite → Configuration → Better Iron Party**. All eleven switches s
 | **Protect other items as iron** | Applies the additional ownership check to untracked ground items on iron accounts while in a party. | Limit protection to shared iron drops. Regular accounts ignore this extra check. |
 | **Shift override** | Lets you temporarily bypass the priority change. | Keep protection when you use Shift for another menu action. |
 | **Mark drop tiles** | Draws an outline around tiles containing visible tracked items. | Keep the item labels without a ground outline. |
-| **Ground labels** | Shows item names above the tile and identifies other owners. | Use the right-click menu to read ownership in crowded rooms. |
-| **Right-click names** | Appends the owner's name to a teammate's Take entry. | Keep your usual menu text while retaining protection and ground labels. |
+| **Ground labels** | Shows the item and its owners above the tile, including your own name. | Use the right-click menu to read ownership in crowded rooms. |
+| **Right-click names** | Appends the owners' names to Take for every tracked item. | Keep your usual menu text while retaining protection and ground labels. |
 | **Share pickups** | Sends your matching pickup reports to RuneLite Party as a regular account. | Stop sending your own pickup reports. You can still receive teammates' reports. |
 | **Pickup history** | Adds recognized reports to your sidebar, including your own eligible pickups. | Hide the sidebar and clear its local history. Sending pickups remains a separate setting. |
 | **Share iron drops** | Announces new tracked iron drops, removals and remaining lifetimes to the party. | Stop sharing your own iron drops. Previously announced records can persist until expiry. |
@@ -110,7 +110,7 @@ Open **RuneLite → Configuration → Better Iron Party**. All eleven switches s
 ### Example setups
 
 * **Regular account helping at CoX.** Leave **Protect party drops** and **Right-click names** on. Keep **Shift override** on for deliberate pickups. Disable **Mark drop tiles** if your floor already has many markers.
-* **Iron sharing a crowded room.** Keep both protection options on. Disable **Shift override** if you frequently hold Shift while walking. Check that your own supply shows only its item name before taking it.
+* **Iron sharing a crowded room.** Keep both protection options on. Disable **Shift override** if you frequently hold Shift while walking. Check for your name beside the supply before taking it.
 * **Labels with regular Take priority.** Turn off **Change Take priority** and **Share pickups**. Keep **Ground labels** and **Right-click names**. Iron drops are still announced when **Share iron drops** is on.
 * **No sidebar.** Turn off **Pickup history** to remove the bottle icon and clear the local panel. Keep **Share pickups** on if your team still wants your reports.
 
@@ -163,7 +163,7 @@ RuneLite Party supplies the sender identity and display name. Each client resolv
 | --- | --- |
 | My teammate sees no name | Check the world and RuneLite party, enable **Ground labels** on the viewer and **Share iron drops** on the iron. For earlier drops, use [room sync](#joining-a-room-after-a-drop). Wait until the game makes it visible. |
 | A tile has a name but Take still comes first | Release Shift and check **Change Take priority** and **Protect party drops**. Inspect the normal ground menu for Take and Walk here. Temporarily check for other menu swaps. |
-| My own item has no owner suffix | This is the expected owner view. Ask another participant to check their label. |
+| My own item has no owner suffix | Check **Share iron drops**, **Ground labels** and **Right-click names**. Earlier versions hid the owner's own name. |
 | An iron sees a protected item without a name | The game's ownership flag can trigger extra iron protection even without a party drop message. |
 | A pickup is absent from the sidebar | Confirm the picker was a regular account with sharing on. Check that the viewer had **Pickup history** on when the report arrived and had received the drop details. Try one item on an empty tile without another menu action. |
 | A mark disappears | Check whether the item is still visible. Confirm the owner is still connected and has **Share iron drops** enabled. Toggle **Sync existing drops** off and on to request a refresh. |
