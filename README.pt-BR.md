@@ -4,6 +4,10 @@
 
 O Better Iron Party identifica os itens deixados por um Ironman ou Group Ironman. Você pode ver o dono no chão, ajustar a ordem de **Take** e consultar as coletas confirmadas pelo grupo.
 
+![O nome LoxorionIron aparece sobre o Anglerfish no chão e na opção Take do menu.](docs/images/anglerfish.png)
+
+**Exemplo no jogo.** LoxorionIron soltou o Anglerfish. O nome dele aparece sobre o peixe e ao lado de **Take** no menu do botão direito. Com a proteção ativa, **Walk here** aparece primeiro.
+
 ## Primeiros passos
 
 Com o plugin ativo, escolha **Language / Idioma → Português**. A primeira linha passa a mostrar **Idioma**. Passe o mouse sobre a opção seguinte para ler a dica. A preferência fica salva no perfil.

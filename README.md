@@ -8,6 +8,10 @@ Click **Developed by Loxorion** at the bottom of the sidebar to open this versio
 
 Keep track of supplies an Ironman or Group Ironman drops during a group activity. Better Iron Party labels the item for teammates, moves protected **Take** entries below **Walk here** and records matching pickups reported by regular accounts.
 
+![Anglerfish on the ground and the Take entry both show LoxorionIron as the owner.](docs/images/anglerfish.png)
+
+**In-game example.** LoxorionIron dropped the Anglerfish. Their name appears above the fish and beside **Take** in the right-click menu. With protection enabled, **Walk here** comes first.
+
 [Latest guide](https://github.com/Loxorion/Better-Iron-Party/blob/main/README.md) · [Plugin Hub submission](https://github.com/runelite/plugin-hub/pull/23335) · [Settings](#settings) · [History](#read-the-sidebar) · [Troubleshooting](#troubleshooting)
 
 > A link containing a long commit ID opens the documentation saved with that revision. Use **Latest guide** above to read the current instructions.
