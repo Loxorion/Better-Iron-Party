@@ -135,6 +135,59 @@ public class IronPartyPluginTest
 	}
 
 	@Test
+	public void runningAnglerfishDropKeepsTheIntermediateTileInBothLabels()
+	{
+		selectItem(ItemID.ANGLERFISH, "Anglerfish");
+		WorldPoint middle = tile.getWorldLocation();
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(1005, 2005, 0));
+		clickDrop(4, ItemID.ANGLERFISH);
+		when(player.getWorldLocation()).thenReturn(middle);
+		when(client.getTickCount()).thenReturn(1);
+		plugin.onGameTick(new GameTick());
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(1005, 2009, 0));
+		plugin.onItemSpawned(new ItemSpawned(tile, item));
+		menu();
+		verify(take).setTarget(contains("[Iron: Alex]"));
+		assertEquals("Anglerfish - Iron: Alex", plugin.groundLabel(middle, ItemID.ANGLERFISH));
+	}
+
+	@Test
+	public void spawnBeforeMovementUpdateWaitsForExactTileAndInventoryLoss()
+	{
+		selectItem(ItemID.ANGLERFISH, "Anglerfish");
+		ItemContainer bag = mock(ItemContainer.class);
+		when(client.getItemContainer(InventoryID.INVENTORY)).thenReturn(bag);
+		when(bag.getItem(4)).thenReturn(new Item(ItemID.ANGLERFISH, 1));
+		when(bag.count(ItemID.ANGLERFISH)).thenReturn(1);
+		when(item.getOwnership()).thenReturn(TileItem.OWNERSHIP_NONE);
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(1005, 2005, 0));
+		clickDrop(4, ItemID.ANGLERFISH);
+		plugin.onItemSpawned(new ItemSpawned(tile, item));
+		when(bag.getItem(4)).thenReturn(null);
+		when(bag.count(ItemID.ANGLERFISH)).thenReturn(0);
+		WorldPoint destination = tile.getWorldLocation();
+		when(player.getWorldLocation()).thenReturn(destination);
+		plugin.onGameTick(new GameTick());
+		menu();
+		verify(take).setTarget(contains("[Iron: Alex]"));
+		assertEquals("Anglerfish - Iron: Alex", plugin.groundLabel(tile.getWorldLocation(), ItemID.ANGLERFISH));
+	}
+
+	@Test
+	public void nearbyFishOutsideTheRouteIsNotClaimed()
+	{
+		selectItem(ItemID.ANGLERFISH, "Anglerfish");
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(1004, 2007, 0));
+		drop();
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(1004, 2009, 0));
+		plugin.onGameTick(new GameTick());
+		when(client.getTickCount()).thenReturn(4);
+		plugin.onGameTick(new GameTick());
+		assertEquals("", plugin.groundLabel(tile.getWorldLocation(), ItemID.ANGLERFISH));
+		verify(party, never()).send(isA(IronPartyDrop.class));
+	}
+
+	@Test
 	public void normalAndUnrelatedItemsAreIgnored()
 	{
 		when(client.getAccountType()).thenReturn(AccountType.NORMAL);
@@ -181,7 +234,7 @@ public class IronPartyPluginTest
 	}
 
 	@Test
-	public void lateMemberGetsOriginalIdAndOnlyRemainingLifetime()
+	public void lateMemberGetsOriginalTokenEvenAfterTheDespawnEstimate()
 	{
 		when(client.getTickCount()).thenReturn(3);
 		plugin.onGameTick(new GameTick());
@@ -189,7 +242,7 @@ public class IronPartyPluginTest
 		clearInvocations(party);
 		when(item.getDespawnTime()).thenReturn(900);
 		drop();
-		when(client.getTickCount()).thenReturn(410);
+		when(client.getTickCount()).thenReturn(50000);
 		plugin.onGameTick(new GameTick());
 		PartyMember late = mock(PartyMember.class);
 		when(party.getMemberById(3L)).thenReturn(late);
@@ -202,15 +255,15 @@ public class IronPartyPluginTest
 		verify(party, times(2)).send(sent.capture());
 		IronPartyDrop first = sent.getAllValues().get(0);
 		IronPartyDrop replay = sent.getValue();
-		org.junit.Assert.assertEquals(897, first.remainingTicks);
+		org.junit.Assert.assertTrue(first.untilRemoved);
 		org.junit.Assert.assertEquals(first.dropId, replay.dropId);
-		org.junit.Assert.assertEquals(490, replay.remainingTicks);
+		org.junit.Assert.assertTrue(replay.untilRemoved && replay.replay);
 		plugin.onItemDespawned(new ItemDespawned(tile, item));
 		verify(party).send(argThat((IronPartyDrop msg) -> msg.removed));
 	}
 
 	@Test
-	public void longLivedMarkSurvivesThreeMinutesAndEndsAtReportedDespawn()
+	public void legacyTimerCannotEraseAnItemThatRemainsOnTheTile()
 	{
 		when(party.getMemberById(2L)).thenReturn(mock(PartyMember.class));
 		when(party.getMemberById(2L).getDisplayName()).thenReturn("Ali");
@@ -223,14 +276,82 @@ public class IronPartyPluginTest
 		menu();
 		verify(take).setTarget(contains("Ali"));
 		clearInvocations(take);
-		when(client.getTickCount()).thenReturn(750);
+		when(client.getTickCount()).thenReturn(100000);
 		plugin.onGameTick(new GameTick());
+		menu();
+		verify(take).setTarget(contains("Ali"));
+		clearInvocations(take);
+		msg.removed = true;
+		plugin.onIronPartyDrop(msg);
 		menu();
 		verify(take, never()).setTarget(anyString());
 	}
 
 	@Test
-	public void missingDeadlineRenewsOnlyWhileTheSameItemIsStillVisible()
+	public void ownerKeepsPotThroughUnloadedRoomAndReplaysFromCache()
+	{
+		int id = ItemID.RAIDS_VIAL_XERICAID_4;
+		selectItem(id, "Xeric's aid (4)");
+		drop();
+		GameStateChanged load = new GameStateChanged();
+		load.setGameState(GameState.LOADING);
+		plugin.onGameStateChanged(load);
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(2000, 3000, 0));
+		when(client.getTickCount()).thenReturn(80000);
+		plugin.onGameTick(new GameTick());
+		assertEquals("Xeric's aid (4) - Iron: Alex", plugin.groundLabel(tile.getWorldLocation(), id));
+		when(party.getMemberById(2L)).thenReturn(mock(PartyMember.class));
+		IronPartySync sync = new IronPartySync();
+		sync.world = 490;
+		sync.setMemberId(2L);
+		plugin.onIronPartySync(sync);
+		org.mockito.ArgumentCaptor<IronPartyDrop> sent = org.mockito.ArgumentCaptor.forClass(IronPartyDrop.class);
+		verify(party, times(2)).send(sent.capture());
+		IronPartyDrop reply = sent.getValue();
+		assertEquals(sent.getAllValues().get(0).dropId, reply.dropId);
+		assertEquals(id, reply.itemId);
+		assertEquals(1005, reply.x);
+		assertEquals(2007, reply.y);
+		assertEquals(0, reply.plane);
+		assertEquals(490, reply.world);
+	}
+
+	@Test
+	public void remoteMarkSurvivesTimerAndOnlyMatchingRemovalClearsIt()
+	{
+		PartyMember member = mock(PartyMember.class);
+		when(member.getDisplayName()).thenReturn("Ali");
+		when(party.getMemberById(2L)).thenReturn(member);
+		selectItem(ItemID.ANGLERFISH, "Anglerfish");
+		IronPartyDrop msg = new IronPartyDrop(490, 1005, 2007, 0, ItemID.ANGLERFISH, false);
+		msg.setMemberId(2L);
+		msg.untilRemoved = true;
+		msg.remainingTicks = 1;
+		msg.dropId = 123L;
+		plugin.onIronPartyDrop(msg);
+		when(client.getTickCount()).thenReturn(1000000);
+		plugin.onGameTick(new GameTick());
+		menu();
+		verify(take).setTarget(contains("[Iron: Ali]"));
+		msg.removed = true;
+		msg.dropId = 122L;
+		plugin.onIronPartyDrop(msg);
+		assertEquals("Anglerfish - Iron: Ali", plugin.groundLabel(tile.getWorldLocation(), msg.itemId));
+		msg.dropId = 123L;
+		plugin.onIronPartyDrop(msg);
+		assertEquals("", plugin.groundLabel(tile.getWorldLocation(), msg.itemId));
+		msg.removed = false;
+		msg.replay = true;
+		plugin.onIronPartyDrop(msg);
+		assertEquals("", plugin.groundLabel(tile.getWorldLocation(), msg.itemId));
+		msg.replay = false;
+		msg.dropId = 124L;
+		plugin.onIronPartyDrop(msg);
+		assertEquals("Anglerfish - Iron: Ali", plugin.groundLabel(tile.getWorldLocation(), msg.itemId));
+	}
+
+	@Test
+	public void missingItemAfterReloadIsRetiredOnlyAfterOwnerReturns()
 	{
 		Scene scene = mock(Scene.class);
 		Tile[][][] tiles = new Tile[1][6][8];
@@ -239,18 +360,21 @@ public class IronPartyPluginTest
 		when(view.getSizeY()).thenReturn(8);
 		when(view.getScene()).thenReturn(scene);
 		when(scene.getTiles()).thenReturn(tiles);
-		when(tile.getGroundItems()).thenReturn(java.util.List.of(item));
-		when(config.syncDrops()).thenReturn(false);
+		selectItem(ItemID.SHARK, "Shark");
 		drop();
-		when(client.getTickCount()).thenReturn(285);
+		GameStateChanged load = new GameStateChanged();
+		load.setGameState(GameState.LOADING);
+		plugin.onGameStateChanged(load);
+		when(client.getTickCount()).thenReturn(100);
 		plugin.onGameTick(new GameTick());
-		when(tile.getGroundItems()).thenReturn(java.util.List.of(mock(TileItem.class)));
-		when(client.getTickCount()).thenReturn(570);
+		when(client.getTickCount()).thenReturn(102);
 		plugin.onGameTick(new GameTick());
-		org.mockito.ArgumentCaptor<IronPartyDrop> sent = org.mockito.ArgumentCaptor.forClass(IronPartyDrop.class);
-		verify(party, times(2)).send(sent.capture());
-		org.junit.Assert.assertEquals(sent.getAllValues().get(0).dropId, sent.getValue().dropId);
-		org.junit.Assert.assertEquals(300, sent.getValue().remainingTicks);
+		assertEquals("Shark - Iron: Alex", plugin.groundLabel(tile.getWorldLocation(), ItemID.SHARK));
+		when(client.getTickCount()).thenReturn(103);
+		plugin.onGameTick(new GameTick());
+		assertEquals("", plugin.groundLabel(tile.getWorldLocation(), ItemID.SHARK));
+		verify(party).send(argThat(message -> message instanceof IronPartyDrop
+			&& ((IronPartyDrop) message).removed && ((IronPartyDrop) message).dropId > 0));
 	}
 
 	@Test
@@ -295,6 +419,9 @@ public class IronPartyPluginTest
 		net.runelite.client.events.ConfigChanged changed = new net.runelite.client.events.ConfigChanged();
 		changed.setGroup("betterironparty");
 		changed.setKey("history");
+		when(config.history()).thenReturn(true);
+		plugin.onGameTick(new GameTick());
+		clearInvocations(history);
 		when(config.history()).thenReturn(false);
 		plugin.onConfigChanged(changed);
 		verify(history).stop();
@@ -389,7 +516,7 @@ public class IronPartyPluginTest
 	}
 
 	@Test
-	public void rejectsUnknownMembersOtherWorldsAndExpiredDrops()
+	public void rejectsUnknownMembersAndOtherWorlds()
 	{
 		IronPartyDrop msg = new IronPartyDrop(490, 1005, 2007, 0, 385, false);
 		msg.setMemberId(8);
@@ -403,11 +530,6 @@ public class IronPartyPluginTest
 		hop.setGameState(GameState.HOPPING);
 		plugin.onGameStateChanged(hop);
 		plugin.onIronPartyDrop(msg);
-		menu();
-		when(client.getWorld()).thenReturn(490);
-		receive(2, "Ali");
-		when(client.getTickCount()).thenReturn(301);
-		plugin.onGameTick(new GameTick());
 		menu();
 		verify(take, never()).setTarget(anyString());
 	}
@@ -532,6 +654,47 @@ public class IronPartyPluginTest
 	}
 
 	@Test
+	public void visiblePotionSurvivesOldDespawnEstimateAndLongWaitUntilFinalPickup()
+	{
+		int id = ItemID.RAIDS_VIAL_XERICAID_4;
+		selectItem(id, "Xeric's aid (4)");
+		when(item.getDespawnTime()).thenReturn(50);
+		Scene scene = mock(Scene.class);
+		Tile[][][] tiles = new Tile[1][6][8];
+		tiles[0][5][7] = tile;
+		when(view.getSizeX()).thenReturn(6);
+		when(view.getSizeY()).thenReturn(8);
+		when(view.getScene()).thenReturn(scene);
+		when(scene.getTiles()).thenReturn(tiles);
+		when(tile.getGroundItems()).thenReturn(java.util.List.of(item));
+		drop();
+		for (int tick : new int[]{50, 301, 10001, 2000000})
+		{
+			when(client.getTickCount()).thenReturn(tick);
+			plugin.onGameTick(new GameTick());
+			assertEquals("Xeric's aid (4) - Iron: Alex", plugin.groundLabel(tile.getWorldLocation(), id));
+		}
+		menu();
+		verify(take).setTarget("Xeric's aid (4) <col=ffc56a>[Iron: Alex]</col>");
+		verify(take, never()).setOption(anyString());
+		plugin.onItemDespawned(new ItemDespawned(tile, item));
+		assertEquals("", plugin.groundLabel(tile.getWorldLocation(), id));
+	}
+
+	@Test
+	public void outOfRangeDespawnKeepsTheOriginalTile()
+	{
+		selectItem(ItemID.SHARK, "Shark");
+		drop();
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(1090, 2090, 0));
+		plugin.onItemDespawned(new ItemDespawned(tile, item));
+		when(client.getTickCount()).thenReturn(250000);
+		plugin.onGameTick(new GameTick());
+		assertEquals("Shark - Iron: Alex", plugin.groundLabel(tile.getWorldLocation(), ItemID.SHARK));
+		verify(party, times(1)).send(isA(IronPartyDrop.class));
+	}
+
+	@Test
 	public void repeatedDropsStayMarkedUntilLastCopyIsGone()
 	{
 		selectItem(ItemID.SHARK, "Shark");
@@ -563,28 +726,104 @@ public class IronPartyPluginTest
 	}
 
 	@Test
-	public void mainCanShiftOrDisableProtection()
+	public void normalAccountKeepsUsualOrderAndColorsEvenWithTrackedDrops()
 	{
 		when(client.getAccountType()).thenReturn(AccountType.NORMAL);
 		receive(2, "Ali");
-		Menu menu = mock(Menu.class);
+		plugin.onPostMenuSort(new PostMenuSort());
+		menu();
+		verify(client, never()).getMenu();
+		verify(take, never()).setOption(anyString());
+		verify(take, never()).setDeprioritized(true);
+		verify(take).setTarget("Shark <col=ffc56a>[Iron: Ali]</col>");
+	}
+
+	@Test
+	public void partyIronDimsWholeTakeAndKeepsWalkAheadOfIt()
+	{
+		receive(2, "Ali");
+		Menu actions = mock(Menu.class);
 		MenuEntry walk = mock(MenuEntry.class);
 		when(walk.getType()).thenReturn(MenuAction.WALK);
-		when(client.getMenu()).thenReturn(menu);
+		when(client.getMenu()).thenReturn(actions);
 		MenuEntry cancel = mock(MenuEntry.class);
 		when(cancel.getType()).thenReturn(MenuAction.CANCEL);
-		when(menu.getMenuEntries()).thenReturn(new MenuEntry[]{cancel, walk, take});
+		when(actions.getMenuEntries()).thenReturn(new MenuEntry[]{cancel, walk, take});
+		when(take.getOption()).thenReturn("<col=ffffff>Take</col>");
+		when(take.getTarget()).thenReturn("<col=ff9040>Shark</col> (3)");
+		plugin.onPostMenuSort(new PostMenuSort());
+		menu();
+		verify(take).setDeprioritized(true);
+		verify(take).setOption("<col=9f9f9f>Take</col>");
+		verify(take).setTarget("<col=9f9f9f>Shark (3) [Iron: Ali]</col>");
+		verify(actions).setMenuEntries(argThat(entries -> entries[0] == cancel && entries[1] == take && entries[2] == walk));
+		verify(walk, never()).setOption(anyString());
+	}
+
+	@Test
+	public void shiftAndDisabledProtectionKeepNormalColorAndPriority()
+	{
+		receive(2, "Ali");
 		when(client.isKeyPressed(KeyCode.KC_SHIFT)).thenReturn(true);
 		plugin.onPostMenuSort(new PostMenuSort());
-		verify(take, never()).setDeprioritized(true);
+		menu();
 		when(client.isKeyPressed(KeyCode.KC_SHIFT)).thenReturn(false);
 		when(config.protect()).thenReturn(false);
+		Menu actions = mock(Menu.class);
+		when(client.getMenu()).thenReturn(actions);
+		when(actions.getMenuEntries()).thenReturn(new MenuEntry[]{take});
 		plugin.onPostMenuSort(new PostMenuSort());
+		menu();
 		verify(take, never()).setDeprioritized(true);
-		when(config.protect()).thenReturn(true);
+		verify(take, never()).setOption(anyString());
+		verify(take, times(2)).setTarget("Shark <col=ffc56a>[Iron: Ali]</col>");
+	}
+
+	@Test
+	public void leavingPartyStopsMenuChangesBeforeNextTickAndHidesHistory()
+	{
+		when(config.history()).thenReturn(true);
+		plugin.onGameTick(new GameTick());
+		verify(history).start();
+		receive(2, "Ali");
+		when(party.isInParty()).thenReturn(false);
 		plugin.onPostMenuSort(new PostMenuSort());
-		verify(take).setDeprioritized(true);
-		verify(menu).setMenuEntries(argThat(entries -> entries[0] == cancel && entries[1] == take && entries[2] == walk));
+		menu();
+		drop();
+		plugin.onGameTick(new GameTick());
+		verify(history).stop();
+		verify(take, never()).setTarget(anyString());
+		verify(take, never()).setOption(anyString());
+		verify(take, never()).setDeprioritized(true);
+		verify(client, never()).getMenu();
+		verify(party, never()).send(any());
+		assertEquals("", plugin.groundLabel(tile.getWorldLocation(), 385));
+	}
+
+	@Test
+	public void groupIronSeesDimmedUntrackedPotionButOwnCopyTakesPrecedence()
+	{
+		selectItem(ItemID.RAIDS_VIAL_XERICAID_4, "Xeric's aid (4)");
+		when(client.getAccountType()).thenReturn(AccountType.GROUP_IRONMAN);
+		Scene scene = mock(Scene.class);
+		Tile[][][] tiles = new Tile[1][6][8];
+		tiles[0][5][7] = tile;
+		when(view.getSizeX()).thenReturn(6);
+		when(view.getSizeY()).thenReturn(8);
+		when(view.getScene()).thenReturn(scene);
+		when(scene.getTiles()).thenReturn(tiles);
+		when(item.getOwnership()).thenReturn(TileItem.OWNERSHIP_GROUP);
+		when(tile.getGroundItems()).thenReturn(java.util.List.of(item));
+		menu();
+		verify(take).setTarget("<col=9f9f9f>Xeric's aid (4)</col>");
+		clearInvocations(take);
+		TileItem mine = mock(TileItem.class);
+		when(mine.getId()).thenReturn(ItemID.RAIDS_VIAL_XERICAID_4);
+		when(mine.getOwnership()).thenReturn(TileItem.OWNERSHIP_SELF);
+		when(tile.getGroundItems()).thenReturn(java.util.List.of(item, mine));
+		menu();
+		verify(take, never()).setTarget(anyString());
+		verify(take, never()).setOption(anyString());
 	}
 
 	@Test
@@ -604,8 +843,12 @@ public class IronPartyPluginTest
 		plugin.onPostMenuSort(new PostMenuSort());
 		verify(take, never()).setDeprioritized(true);
 		when(item.getOwnership()).thenReturn(TileItem.OWNERSHIP_OTHER);
+		when(config.menu()).thenReturn(false);
 		plugin.onPostMenuSort(new PostMenuSort());
+		menu();
 		verify(take).setDeprioritized(true);
+		verify(take).setTarget("<col=9f9f9f>Shark</col>");
+		verify(take).setOption("<col=9f9f9f>Take</col>");
 		when(config.iron()).thenReturn(false);
 		plugin.onPostMenuSort(new PostMenuSort());
 		verify(take, times(1)).setDeprioritized(true);

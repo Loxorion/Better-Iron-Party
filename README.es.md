@@ -6,7 +6,7 @@ Better Iron Party identifica los objetos que deja un Ironman o Group Ironman. Pu
 
 ![El nombre LoxorionIron aparece sobre el Anglerfish en el suelo y en la opción Take del menú.](docs/images/anglerfish.png)
 
-**Ejemplo en el juego.** LoxorionIron dejó el Anglerfish en el suelo. Su nombre aparece sobre el pez y junto a **Take** en el menú del clic derecho. Con la protección activa, **Walk here** aparece primero.
+**Ejemplo en el juego.** LoxorionIron dejó el Anglerfish en el suelo. Su nombre aparece sobre el pez y junto a **Take** en el menú del clic derecho. En la cuenta de otro iron con la protección activa, **Walk here** aparece encima de **Take**.
 
 ## Primeros pasos
 
@@ -21,7 +21,7 @@ Con el complemento activo elige **Language / Idioma → Español**. La primera l
 
 ### Controlar la prioridad de Take
 
-Desactiva **Cambiar prioridad de Take** para conservar el menú habitual y las etiquetas. El plugin guarda las preferencias individuales. Para proteger los objetos de otros irons, activa esa opción y **Proteger objetos del grupo**. Comprueba que **Walk here** aparezca antes de **Take**. Con **Omitir con Shift**, mantén Shift antes de abrir el menú para recuperar la prioridad normal temporalmente.
+Desactiva **Cambiar prioridad de Take** para conservar el menú habitual y las etiquetas. El plugin guarda las preferencias individuales. Para proteger los objetos de otros irons, activa esa opción y **Proteger objetos del grupo**. En una cuenta Ironman o Group Ironman dentro de la RuneLite Party, **Take** y el nombre del objeto ajeno aparecen en gris debajo de **Walk here**. Tus propios objetos y las cuentas normales conservan los colores y la prioridad habituales. Fuera de la RuneLite Party, el complemento deja el menú intacto. Con **Omitir con Shift**, mantén Shift antes de abrir el menú para recuperar la prioridad normal temporalmente.
 
 | Opción | Efecto |
 | --- | --- |
@@ -38,7 +38,7 @@ Desactiva **Cambiar prioridad de Take** para conservar el menú habitual y las e
 
 Activa **Sincronizar objetos del suelo** en ambos clientes. Al entrar en la Party o cargar la sala, espera tres ticks para la solicitud de sincronización. El dueño responde con los objetos que todavía registra en el mismo mundo. Para repetir la consulta, desactiva y vuelve a activar la opción.
 
-Por ejemplo, si a la poción le quedaban 900 ticks y entraste 410 ticks después, le quedan unos 490 ticks. Si el juego no comunica la duración, el complemento usa un plazo provisional de 300 ticks. Cerca del límite, el cliente del dueño comprueba que siga el mismo objeto en el suelo antes de renovar el plazo. La marca aparece cuando tu cliente puede ver el objeto en la casilla correspondiente.
+Cada cliente guarda en memoria el dueño, el mundo, la casilla (X, Y y planta), el ID del objeto y el identificador del registro durante la sesión. Con ambos clientes actualizados, la marca se mantiene sin límite de tiempo. El iron puede reenviar el registro desde otra sala. La etiqueta solo aparece cuando el juego muestra el objeto. Cuando se recoge o desaparece la última copia de ese iron, su cliente anuncia la retirada. Si ocurre fuera de su vista, se comprueba la casilla al volver. Cambiar de mundo o de Party, cerrar sesión o desactivar el complemento borra los registros.
 
 ### Leer el panel lateral
 
@@ -52,7 +52,7 @@ Si falta la marca, comprueba el mundo, la party, la visibilidad y **Sincronizar 
 
 ## Prueba con dos cuentas
 
-Utiliza un objeto barato en una casilla vacía. Espera a que el iron aparezca en la lista de la Party, elige **Drop** a mano y permanece en la misma posición durante tres ticks. Con la protección activa, comprueba en la cuenta normal que caminar aparezca encima de Take. Prueba una recogida acordada con Shift. El dueño puede recuperar otro objeto para verificar que el historial omite esa devolución. Al cambiar de sala, espera tres ticks para la solicitud de sincronización. Se conserva la duración restante. Recoger de una vez una pila de 50 flechas genera un registro.
+Utiliza un objeto barato en una casilla vacía. Espera a que el iron aparezca en la lista de la Party, elige **Drop** a mano y permanece en la misma posición durante tres ticks. En la cuenta normal, comprueba que Take conserve su color y posición. Con otro iron de la Party, comprueba que Take aparezca en gris debajo de Walk here. Mantén Shift y vuelve a abrir el menú para recuperar la prioridad habitual. El dueño puede recuperar otro objeto para verificar que el historial omite esa devolución. Al cambiar de sala, espera tres ticks para la solicitud de sincronización. Se conserva el identificador del registro. Recoger de una vez una pila de 50 flechas genera un registro.
 
 ## Resolver problemas
 
@@ -65,7 +65,7 @@ Utiliza un objeto barato en una casilla vacía. Espera a que el iron aparezca en
 
 ## Mensajes y privacidad
 
-RuneLite Party identifica al remitente. El grupo recibe el mundo, las coordenadas, la planta, el ID del objeto, un identificador temporal, la duración restante y los avisos de retirada. Al sincronizar, el cliente indica su mundo. La confirmación de recogida incluye el identificador del dueño en la Party y el del objeto registrado. El inventario se compara localmente. El historial se guarda en memoria y el complemento no envía capturas de pantalla. Puedes desactivar por separado el envío de objetos y recogidas.
+RuneLite Party identifica al remitente. El grupo recibe el mundo, las coordenadas, la planta, el ID del objeto, un identificador de sesión, el indicador de sincronización y los avisos de retirada. Al sincronizar, el cliente indica su mundo. La confirmación de recogida incluye el identificador del dueño en la Party y el del objeto registrado. El inventario se compara localmente. El historial se guarda en memoria y el complemento no envía capturas de pantalla. Puedes desactivar por separado el envío de objetos y recogidas.
 
 ## Compilar y comprobar
 
@@ -79,7 +79,7 @@ Con Gradle 8 y un JDK compatible con Java 11 ejecuta `gradle clean test jar`. El
 | --- | --- | --- |
 | Idioma | English | Idioma del panel y los mensajes. |
 | Cambiar prioridad de Take | Sí | Desactiva esta opción para conservar la posición normal de Take en todas las cuentas, incluidas las iron. |
-| Proteger objetos del grupo | Sí | Coloca Take debajo de Walk here para objetos de otro iron del grupo. |
+| Proteger objetos del grupo | Sí | En cuentas iron dentro de la Party, muestra Take en gris debajo de Walk here para objetos de otro iron. |
 | Proteger otros objetos en iron | Sí | En una cuenta iron, también reduce la prioridad de objetos ajenos del suelo. |
 | Omitir con Shift | Sí | Mantén Shift para recuperar la prioridad normal de Take. |
 | Marcar casillas de objetos | Sí | Dibuja el borde de las casillas con objetos de un iron. |

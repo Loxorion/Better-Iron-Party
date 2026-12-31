@@ -6,7 +6,7 @@ O Better Iron Party identifica os itens deixados por um Ironman ou Group Ironman
 
 ![O nome LoxorionIron aparece sobre o Anglerfish no chão e na opção Take do menu.](docs/images/anglerfish.png)
 
-**Exemplo no jogo.** LoxorionIron soltou o Anglerfish. O nome dele aparece sobre o peixe e ao lado de **Take** no menu do botão direito. Com a proteção ativa, **Walk here** aparece primeiro.
+**Exemplo no jogo.** LoxorionIron soltou o Anglerfish. O nome dele aparece sobre o peixe e ao lado de **Take** no menu do botão direito. Na conta iron de um colega com proteção ativa, **Walk here** aparece acima de **Take**.
 
 ## Primeiros passos
 
@@ -21,7 +21,7 @@ Com o plugin ativo, escolha **Language / Idioma → Português**. A primeira lin
 
 ### Escolher como pegar itens
 
-Para manter a ordem habitual do menu e ver as marcações, desligue **Alterar prioridade de Take**. As preferências individuais continuam salvas. Para proteger o drop de outro iron, ligue essa opção e **Proteger itens do grupo**. Confira se **Walk here** aparece antes de **Take**. Com **Ignorar com Shift**, segure Shift antes de abrir o menu para recuperar a prioridade normal temporariamente.
+Para manter a ordem habitual do menu e ver as marcações, desligue **Alterar prioridade de Take**. As preferências individuais continuam salvas. Para proteger o drop de outro iron, ligue essa opção e **Proteger itens do grupo**. Em uma conta Ironman ou Group Ironman na RuneLite Party, **Take** e o nome do item de outro jogador ficam em cinza abaixo de **Walk here**. Seus itens e contas normais mantêm a prioridade e as cores habituais. Fora da RuneLite Party, o plugin deixa o menu intacto. Com **Ignorar com Shift**, segure Shift antes de abrir o menu para recuperar a prioridade normal temporariamente.
 
 | Opção | Efeito |
 | --- | --- |
@@ -40,7 +40,7 @@ O plugin verifica o ID e o piso do item por até três ticks após **Drop**, inc
 
 Ative **Sincronizar itens no chão** nos dois clientes. Ao entrar na Party ou carregar a sala, aguarde três ticks para o pedido de sincronização. O dono responde com os itens que ainda rastreia no mesmo mundo. Se precisar repetir a consulta, desligue e religue essa opção.
 
-Por exemplo, se faltavam 900 ticks para a poção sumir e você entrou 410 ticks depois, restam cerca de 490 ticks. Quando o jogo não informa a duração, o plugin usa 300 ticks como prazo provisório. Perto do fim, o cliente do dono confere se o mesmo item permanece no chão antes de renovar o prazo. A marca só aparece quando o seu cliente consegue ver o item no piso correspondente.
+Cada cliente guarda na memória o dono, o mundo, o tile (X, Y e andar), o ID do item e o identificador do drop durante a sessão. A marca permanece sem limite de ticks. Atualize o plugin em todos os clientes para sincronizar as remoções. Mesmo em outra sala, o iron pode reenviar o registro a quem entrar depois. A marca só aparece quando o jogo mostra o item. Quando a última cópia daquele iron sai do piso por coleta ou desaparecimento, o cliente dele avisa o grupo. Se isso acontecer fora de vista, o plugin confere o piso quando o iron voltar. Trocar de mundo ou de Party, sair do jogo ou desligar o plugin encerra o rastreamento.
 
 ### Ler o painel lateral
 
@@ -54,7 +54,7 @@ Se a marca sumir, confira o mundo, a party, a visibilidade do item e **Sincroniz
 
 ## Teste com duas contas
 
-Use um item barato em um piso vazio. Espere o iron aparecer na lista da Party, selecione **Drop** manualmente e fique no mesmo lugar por três ticks. Com a proteção ligada, confira no cliente da conta normal se a opção de caminhar está acima de Take. Em seguida, teste uma coleta autorizada com Shift. O dono pode recolher um segundo item para confirmar que o histórico ignora a devolução. Ao trocar de sala, aguarde três ticks para a solicitação de sincronização. A duração restante do item é preservada. Uma pilha de 50 flechas coletada de uma vez gera um registro.
+Use um item barato em um piso vazio. Espere o iron aparecer na lista da Party, selecione **Drop** manualmente e fique no mesmo lugar por três ticks. Na conta normal, confira se Take mantém a cor e a posição habituais. Em outro iron da Party, confira se Take fica cinza abaixo de Walk here. Segure Shift e reabra o menu para testar a prioridade habitual. O dono pode recolher um segundo item para confirmar que o histórico ignora a devolução. Ao trocar de sala, aguarde três ticks para a solicitação de sincronização. O identificador do drop é preservado. Uma pilha de 50 flechas coletada de uma vez gera um registro.
 
 ## Quando a coleta não aparece
 
@@ -67,7 +67,7 @@ Use um item barato em um piso vazio. Espere o iron aparecer na lista da Party, s
 
 ## Dados compartilhados e privacidade
 
-A RuneLite Party informa quem enviou a mensagem. Ao soltar um item, o grupo recebe mundo, coordenadas, andar, ID do item, identificador temporário, duração restante e atualização de remoção. Ao sincronizar, o cliente informa o mundo. A confirmação de coleta inclui o identificador do dono na Party e o do drop. A comparação do inventário é local. O plugin mantém o histórico na memória e não envia capturas de tela. Desative o compartilhamento de drops e de coletas separadamente se quiser apenas consultar o painel.
+A RuneLite Party informa quem enviou a mensagem. Ao soltar um item, o grupo recebe mundo, coordenadas, andar, ID do item, identificador de sessão, sinal de sincronização e atualização de remoção. Ao sincronizar, o cliente informa o mundo. A confirmação de coleta inclui o identificador do dono na Party e o do drop. A comparação do inventário é local. O plugin mantém o histórico na memória e não envia capturas de tela. Desative o compartilhamento de drops e de coletas separadamente se quiser apenas consultar o painel.
 
 ## Compilar e conferir
 
@@ -81,7 +81,7 @@ Com Gradle 8 e JDK compatível com Java 11, execute `gradle clean test jar`. Abr
 | --- | --- | --- |
 | Idioma | English | Idioma do painel e das mensagens. |
 | Alterar prioridade de Take | Sim | Desative para manter Take na posição normal em todas as contas, inclusive iron. |
-| Proteger itens do grupo | Sim | Coloca Take abaixo de Walk here para itens de outro iron da equipe. |
+| Proteger itens do grupo | Sim | Na conta iron dentro da Party, deixa Take em cinza abaixo de Walk here nos drops de outro iron. |
 | Proteger outros itens no iron | Sim | Na conta iron, também reduz a prioridade de itens de outros jogadores no chão. |
 | Ignorar com Shift | Sim | Segure Shift para restaurar a prioridade normal de Take. |
 | Marcar pisos dos itens | Sim | Contorna os pisos com itens deixados por um iron. |

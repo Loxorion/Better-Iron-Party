@@ -50,19 +50,20 @@ public class IronPartyPlugin extends Plugin
 	private static final class SharedDrop
 	{
 		final long token;
-		final int expires;
+		final boolean tokenRequired;
+		int missingSince = -1;
 
-		SharedDrop(long token, int expires)
+		SharedDrop(long token, boolean tokenRequired)
 		{
 			this.token = token;
-			this.expires = expires;
+			this.tokenRequired = tokenRequired;
 		}
 	}
 
 	private static final class PendingDrop
 	{
 		final int id;
-		final WorldPoint origin;
+		final Set<WorldPoint> positions = new HashSet<>();
 		final int deadline;
 		final int inventoryBefore;
 		TileItem candidate;
@@ -71,7 +72,7 @@ public class IronPartyPlugin extends Plugin
 		PendingDrop(int id, WorldPoint origin, int deadline, int inventoryBefore)
 		{
 			this.id = id;
-			this.origin = origin;
+			positions.add(origin);
 			this.deadline = deadline;
 			this.inventoryBefore = inventoryBefore;
 		}
@@ -80,15 +81,19 @@ public class IronPartyPlugin extends Plugin
 	private final Map<WorldPoint, Map<Integer, Map<Long, SharedDrop>>> drops = new HashMap<>();
 	// Key by inventory slot so several identical supplies can be dropped in one tick.
 	private final Map<Integer, PendingDrop> pending = new LinkedHashMap<>();
+	private final Map<TileItem, WorldPoint> beforeMovement = new IdentityHashMap<>();
 	private final Map<TileItem, WorldPoint> own = new IdentityHashMap<>();
+	// Ignore delayed sync replies for a recently removed token, scoped to the sender.
+	private final Map<Long, Set<Long>> retired = new HashMap<>();
 	private long partyId;
 	private int sessionWorld;
 	private int requestAt = -1;
 	private int nextReply;
 	private boolean rebind;
 	private boolean replyPending;
-	private static final int MAX_LIFE = 10000;
-	private static final int FALLBACK_LIFE = 300;
+	private static final int LEGACY_LIFETIME = 10000;
+	private static final String DIM = "<col=9f9f9f>";
+	private boolean historyVisible;
 	private volatile boolean running;
 	private final Overlay labels = new Overlay()
 	{
@@ -116,7 +121,6 @@ public class IronPartyPlugin extends Plugin
 		ws.registerMessage(IronPartyPickup.class);
 		ws.registerMessage(IronPartySync.class);
 		history.setLanguage(config.language());
-		if (config.history()) history.start();
 		running = true;
 		overlays.add(labels);
 	}
@@ -126,6 +130,7 @@ public class IronPartyPlugin extends Plugin
 	{
 		settingsLanguage.stop();
 		running = false;
+		historyVisible = false;
 		history.stop();
 		ws.unregisterMessage(IronPartySync.class);
 		ws.unregisterMessage(IronPartyPickup.class);
@@ -142,9 +147,11 @@ public class IronPartyPlugin extends Plugin
 		rebind = false;
 		replyPending = false;
 		tracker.reset();
+		beforeMovement.clear();
 		pending.clear();
 		own.clear();
 		drops.clear();
+		retired.clear();
 	}
 
 	@Subscribe
@@ -154,14 +161,28 @@ public class IronPartyPlugin extends Plugin
 		if ("language".equals(event.getKey())) history.setLanguage(config.language());
 		if ("history".equals(event.getKey()))
 		{
-			if (config.history()) history.start();
-			else history.stop();
+			thread.invokeLater(this::updateHistory);
 		}
 		if ("shareDrops".equals(event.getKey()) && !config.shareDrops())
 		{
 			thread.invokeLater(() -> {
 				pending.clear();
+				beforeMovement.clear();
 				own.clear();
+				if (active())
+				{
+					long local = party.getLocalMember().getMemberId();
+					drops.forEach((point, items) -> items.forEach((id, owners) -> {
+						SharedDrop drop = owners.remove(local);
+						if (drop != null)
+						{
+							IronPartyDrop removal = announcement(point, id, drop.token);
+							removal.removed = true;
+							party.send(removal);
+						}
+					}));
+					tracker.forget(0);
+				}
 			});
 		}
 		if ("report".equals(event.getKey()) && !config.report())
@@ -172,6 +193,15 @@ public class IronPartyPlugin extends Plugin
 		{
 			thread.invokeLater(() -> requestAt = client.getTickCount() + 1);
 		}
+	}
+
+	private void updateHistory()
+	{
+		boolean visible = active() && config.history();
+		if (visible == historyVisible) return;
+		historyVisible = visible;
+		if (visible) history.start();
+		else history.stop();
 	}
 
 	private boolean isIron()
@@ -197,6 +227,7 @@ public class IronPartyPlugin extends Plugin
 			// Scene rebuilds replace TileItem identities. Preserve the party's world coordinates.
 			own.clear();
 			pending.clear();
+			beforeMovement.clear();
 			tracker.cancel();
 			rebind = true;
 			return;
@@ -204,6 +235,7 @@ public class IronPartyPlugin extends Plugin
 		if (e.getGameState() != GameState.LOGGED_IN)
 		{
 			clear();
+			updateHistory();
 		}
 	}
 
@@ -216,6 +248,7 @@ public class IronPartyPlugin extends Plugin
 			history.clear();
 			partyId = party.getPartyId();
 		}
+		updateHistory();
 		if (!active()) return;
 		int tick = client.getTickCount();
 		if (sessionWorld != client.getWorld())
@@ -242,7 +275,7 @@ public class IronPartyPlugin extends Plugin
 					party.send(request);
 				}
 			}
-			refreshOwnItems(tick);
+			reconcileOwnItems(tick);
 			if (replyPending && tick >= nextReply)
 			{
 				sendExisting(tick);
@@ -255,12 +288,9 @@ public class IronPartyPlugin extends Plugin
 				showPickup(confirmed, local);
 			}
 		}
-		confirmPublicDrops(tick);
+		resolveDrops(tick);
 		drops.values().removeIf(items -> {
-			items.values().removeIf(owners -> {
-				owners.values().removeIf(drop -> drop.expires <= tick);
-				return owners.isEmpty();
-			});
+			items.values().removeIf(Map::isEmpty);
 			return items.isEmpty();
 		});
 	}
@@ -268,8 +298,12 @@ public class IronPartyPlugin extends Plugin
 	@Subscribe
 	public void onUserPart(UserPart e)
 	{
-		thread.invokeLater(() -> drops.values().forEach(items ->
-			items.values().forEach(owners -> owners.remove(e.getMemberId()))));
+		thread.invokeLater(() -> {
+			long member = e.getMemberId();
+			retired.remove(member);
+			tracker.forget(member);
+			drops.values().forEach(items -> items.values().forEach(owners -> owners.remove(member)));
+		});
 	}
 
 	@Subscribe
@@ -299,22 +333,28 @@ public class IronPartyPlugin extends Plugin
 	@Subscribe
 	public void onItemSpawned(ItemSpawned e)
 	{
-		matchDrop(e.getTile(), e.getItem());
+		matchDrop(e.getTile().getWorldLocation(), e.getItem(), true);
 	}
 
-	private void matchDrop(Tile tile, TileItem item)
+	private void matchDrop(WorldPoint point, TileItem item, boolean deferMovement)
 	{
 		if (pending.isEmpty() || !config.shareDrops() || !active() || !isIron()
 			|| item.getOwnership() == TileItem.OWNERSHIP_OTHER) return;
 		Player player = client.getLocalPlayer();
 		if (player == null) return;
-		WorldPoint point = tile.getWorldLocation();
+		WorldPoint current = player.getWorldLocation();
 		Iterator<PendingDrop> it = pending.values().iterator();
 		while (it.hasNext())
 		{
 			PendingDrop drop = it.next();
-			if (drop.candidate != null || drop.id != item.getId() || drop.deadline < client.getTickCount()
-				|| (!point.equals(drop.origin) && !point.equals(player.getWorldLocation()))) continue;
+			if (drop.candidate != null || drop.id != item.getId() || drop.deadline < client.getTickCount()) continue;
+			if (!point.equals(current) && !drop.positions.contains(point))
+			{
+				// Ground updates can precede movement. Retry only on the exact tile at tick end.
+				if (deferMovement && point.distanceTo(current) <= 2) beforeMovement.put(item, point);
+				continue;
+			}
+			if (deferMovement) beforeMovement.remove(item);
 			if (item.getOwnership() == TileItem.OWNERSHIP_NONE)
 			{
 				// Wait for the inventory update before claiming an unowned ground item.
@@ -330,13 +370,20 @@ public class IronPartyPlugin extends Plugin
 		}
 	}
 
-	private void confirmPublicDrops(int tick)
+	private void resolveDrops(int tick)
 	{
+		if (!beforeMovement.isEmpty())
+		{
+			beforeMovement.forEach((item, point) -> matchDrop(point, item, false));
+			beforeMovement.clear();
+		}
 		if (pending.isEmpty()) return;
+		Player player = client.getLocalPlayer();
 		ItemContainer bag = client.getItemContainer(InventoryID.INVENTORY);
 		pending.entrySet().removeIf(entry -> {
 			PendingDrop drop = entry.getValue();
 			if (drop.deadline < tick || !config.shareDrops() || !isIron()) return true;
+			if (player != null) drop.positions.add(player.getWorldLocation());
 			if (drop.candidate == null || bag == null || bag.count(drop.id) >= drop.inventoryBefore) return false;
 			Item held = bag.getItem(entry.getKey());
 			if (held != null && held.getId() == drop.id) return false;
@@ -350,41 +397,38 @@ public class IronPartyPlugin extends Plugin
 
 	private void trackDrop(TileItem item, WorldPoint point)
 	{
-		if (own.put(item, point) == null)
+		if (own.put(item, point) == null && localDrop(point, item.getId()) == null)
 		{
-			share(point, item.getId(), false, item.getDespawnTime());
+			share(point, item.getId(), false);
 		}
 	}
 
 	@Subscribe
 	public void onItemDespawned(ItemDespawned e)
 	{
+		beforeMovement.remove(e.getItem());
 		pending.values().removeIf(drop -> drop.candidate == e.getItem());
 		tracker.removed(e.getTile().getWorldLocation(), e.getItem().getId(), client.getTickCount());
 		WorldPoint point = own.remove(e.getItem());
-		if (point != null && active() && !rebind && own.entrySet().stream().noneMatch(other ->
+		// Leaving a loaded scene can also dispatch a despawn. Verify that tile on return.
+		Player player = client.getLocalPlayer();
+		if (point != null && active() && !rebind && player != null && point.distanceTo(player.getWorldLocation()) <= 8
+			&& own.entrySet().stream().noneMatch(other ->
 			point.equals(other.getValue()) && other.getKey().getId() == e.getItem().getId()))
 		{
-			share(point, e.getItem().getId(), true, 0);
+			share(point, e.getItem().getId(), true);
 		}
 	}
 
-	private void share(WorldPoint point, int id, boolean removed, int despawn)
+	private void share(WorldPoint point, int id, boolean removed)
 	{
-		IronPartyDrop msg = new IronPartyDrop(client.getWorld(), point.getX(), point.getY(), point.getPlane(), id, removed);
-		if (!removed)
-		{
-			int tick = client.getTickCount();
-			msg.remainingTicks = lifetime(despawn, tick);
-			msg.dropId = tracker.issue(point, id, tick, msg.remainingTicks);
-		}
+		SharedDrop previous = localDrop(point, id);
+		if (removed && previous == null) return;
+		long token = removed ? previous.token : tracker.issue(point, id, client.getTickCount());
+		IronPartyDrop msg = announcement(point, id, token);
+		msg.removed = removed;
 		recordDrop(msg, party.getLocalMember().getMemberId());
 		if (config.shareDrops()) party.send(msg);
-	}
-
-	private static int lifetime(int despawn, int tick)
-	{
-		return despawn > tick ? Math.min(MAX_LIFE, despawn - tick) : FALLBACK_LIFE;
 	}
 
 	private SharedDrop localDrop(WorldPoint point, int id)
@@ -412,39 +456,53 @@ public class IronPartyPlugin extends Plugin
 		}
 	}
 
-	private void refreshOwnItems(int tick)
+	// A scene rebuild can hide a pickup. Only retire a cached drop once the owner
+	// has returned within sight of the tile and the scene has settled.
+	private void reconcileOwnItems(int tick)
 	{
-		Iterator<Map.Entry<TileItem, WorldPoint>> it = own.entrySet().iterator();
-		while (it.hasNext())
-		{
-			Map.Entry<TileItem, WorldPoint> entry = it.next();
-			TileItem item = entry.getKey();
-			WorldPoint point = entry.getValue();
-			SharedDrop drop = localDrop(point, item.getId());
-			int end = item.getDespawnTime();
-			if (drop == null || (end > 0 && end <= tick))
-			{
-				it.remove();
-				continue;
-			}
-			// Some rooms initially provide no deadline, or extend it after the spawn.
-			if (drop.expires - tick > 20 || !config.shareDrops()) continue;
-			Tile tile = sceneTile(point);
+		if (drops.isEmpty() || !isIron() || !config.shareDrops()) return;
+		WorldPoint player = client.getLocalPlayer().getWorldLocation();
+		long member = party.getLocalMember().getMemberId();
+		drops.forEach((point, items) -> {
+			Tile tile = point.distanceTo(player) <= 8 ? sceneTile(point) : null;
 			List<TileItem> ground = tile == null ? null : tile.getGroundItems();
-			if (ground == null || !ground.contains(item)) continue;
-			int remaining = lifetime(end, tick);
-			if (remaining <= drop.expires - tick) continue;
-			IronPartyDrop update = announcement(point, item.getId(), drop.token, remaining);
-			recordDrop(update, party.getLocalMember().getMemberId());
-			party.send(update);
-		}
+			items.forEach((id, owners) -> {
+				SharedDrop drop = owners.get(member);
+				if (drop == null) return;
+				if (tile == null)
+				{
+					drop.missingSince = -1;
+					return;
+				}
+				if (ground != null)
+				{
+					for (TileItem item : ground)
+					{
+						if (item.getId() == id && item.getOwnership() != TileItem.OWNERSHIP_OTHER)
+						{
+							own.put(item, point);
+							drop.missingSince = -1;
+							return;
+						}
+					}
+				}
+				if (drop.missingSince < 0) drop.missingSince = tick;
+				if (tick - drop.missingSince >= 3)
+				{
+					own.entrySet().removeIf(e -> point.equals(e.getValue()) && e.getKey().getId() == id);
+					share(point, id, true);
+				}
+			});
+		});
 	}
 
-	private IronPartyDrop announcement(WorldPoint point, int id, long token, int ticks)
+	private IronPartyDrop announcement(WorldPoint point, int id, long token)
 	{
 		IronPartyDrop msg = new IronPartyDrop(client.getWorld(), point.getX(), point.getY(), point.getPlane(), id, false);
 		msg.dropId = token;
-		msg.remainingTicks = ticks;
+		msg.untilRemoved = true;
+		// Older clients only understand relative lifetimes.
+		msg.remainingTicks = LEGACY_LIFETIME;
 		return msg;
 	}
 
@@ -454,7 +512,7 @@ public class IronPartyPlugin extends Plugin
 		thread.invokeLater(() -> {
 			if (!active() || !config.syncDrops() || !config.shareDrops() || request.world != client.getWorld()
 				|| request.getMemberId() == party.getLocalMember().getMemberId()
-				|| party.getMemberById(request.getMemberId()) == null || own.isEmpty()) return;
+				|| party.getMemberById(request.getMemberId()) == null || drops.isEmpty()) return;
 			int tick = client.getTickCount();
 			if (tick < nextReply)
 			{
@@ -470,19 +528,14 @@ public class IronPartyPlugin extends Plugin
 		replyPending = false;
 		if (!config.shareDrops() || !config.syncDrops() || !isIron()) return;
 		nextReply = tick + 10;
-		Set<Long> tokens = new HashSet<>();
-		for (Map.Entry<TileItem, WorldPoint> entry : own.entrySet())
-		{
-			WorldPoint point = entry.getValue();
-			TileItem item = entry.getKey();
-			SharedDrop drop = localDrop(point, item.getId());
-			if (drop == null || drop.expires <= tick) continue;
-			if (item.getDespawnTime() > 0 && item.getDespawnTime() <= tick) continue;
-			if (!tokens.add(drop.token)) continue;
-			IronPartyDrop reply = announcement(point, item.getId(), drop.token, drop.expires - tick);
+		long local = party.getLocalMember().getMemberId();
+		drops.forEach((point, items) -> items.forEach((id, owners) -> {
+			SharedDrop drop = owners.get(local);
+			if (drop == null || drop.missingSince >= 0) return;
+			IronPartyDrop reply = announcement(point, id, drop.token);
 			reply.replay = true;
 			party.send(reply);
-		}
+		}));
 	}
 
 	@Subscribe
@@ -506,27 +559,43 @@ public class IronPartyPlugin extends Plugin
 			return;
 		}
 		WorldPoint point = new WorldPoint(msg.x, msg.y, msg.plane);
+		Map<Integer, Map<Long, SharedDrop>> items = drops.get(point);
+		Map<Long, SharedDrop> owners = items == null ? null : items.get(msg.itemId);
+		SharedDrop previous = owners == null ? null : owners.get(sender);
+		int tick = client.getTickCount();
+		long source = sender == party.getLocalMember().getMemberId() ? 0 : sender;
+		if (source != 0 && retired.getOrDefault(source, Collections.emptySet()).contains(msg.dropId)) return;
 		if (msg.removed)
 		{
-			tracker.expire(point, msg.itemId, client.getTickCount());
-			Map<Integer, Map<Long, SharedDrop>> items = drops.get(point);
-			if (items != null && items.containsKey(msg.itemId))
-			{
-				items.get(msg.itemId).remove(sender);
-			}
+			if (source != 0 && msg.dropId > 0) rememberRemoval(source, msg.dropId);
+			if (previous == null || (previous.tokenRequired && msg.dropId == 0)
+				|| (msg.dropId != 0 && previous.token != msg.dropId)) return;
+			tracker.retire(source, previous.token, tick);
+			owners.remove(sender);
 			return;
 		}
-		int life = msg.remainingTicks > 0 ? Math.min(MAX_LIFE, msg.remainingTicks) : FALLBACK_LIFE;
-		if (drops.size() < 256 || drops.containsKey(point))
+		if (items == null && drops.size() >= 256) return;
+		if (items != null && owners == null && items.size() >= 256) return;
+		if (previous != null && previous.token != msg.dropId)
 		{
-			if (sender != party.getLocalMember().getMemberId() && msg.dropId > 0)
-			{
-				tracker.observe(sender, msg.dropId, point, msg.itemId, client.getTickCount(), life);
-			}
-			drops.computeIfAbsent(point, p -> new HashMap<>())
-				.computeIfAbsent(msg.itemId, id -> new HashMap<>())
-				.put(sender, new SharedDrop(msg.dropId, client.getTickCount() + life));
+			if (msg.replay) return;
+			if (source != 0 && previous.token > 0) rememberRemoval(source, previous.token);
+			tracker.retire(source, previous.token, tick);
 		}
+		if (source != 0 && msg.dropId > 0)
+		{
+			tracker.observe(source, msg.dropId, point, msg.itemId, tick);
+		}
+		drops.computeIfAbsent(point, p -> new HashMap<>())
+			.computeIfAbsent(msg.itemId, id -> new HashMap<>())
+			.put(sender, new SharedDrop(msg.dropId, msg.untilRemoved && msg.dropId > 0));
+	}
+
+	private void rememberRemoval(long member, long token)
+	{
+		Set<Long> tokens = retired.computeIfAbsent(member, key -> new LinkedHashSet<>());
+		tokens.add(token);
+		if (tokens.size() > 256) tokens.remove(tokens.iterator().next());
 	}
 
 	private String ownerLabel(WorldPoint point, int itemId)
@@ -597,23 +666,38 @@ public class IronPartyPlugin extends Plugin
 	@Subscribe(priority = -100)
 	public void onMenuOpened(MenuOpened e)
 	{
-		if (!active() || !config.menu() || drops.isEmpty())
-		{
-			return;
-		}
+		if (!active()) return;
+		boolean names = config.menu() && !drops.isEmpty();
+		boolean dim = protectionEnabled();
+		if (!names && !dim) return;
 		for (MenuEntry entry : e.getMenuEntries())
 		{
-			if (!isTake(entry))
+			if (!isTake(entry)) continue;
+			WorldPoint point = position(entry);
+			int id = entry.getIdentifier();
+			String owners = names ? ownerLabel(point, id) : "";
+			String target = entry.getTarget();
+			if (dim && protect(point, id))
 			{
-				continue;
+				// Ground Items may already have colored the name, quantity or price.
+				String label = Text.removeTags(target);
+				String suffix = owners.isEmpty() ? "" : " [" + owners + "]";
+				if (!suffix.isEmpty() && !label.endsWith(suffix)) label += suffix;
+				entry.setOption(DIM + Text.removeTags(entry.getOption()) + "</col>");
+				entry.setTarget(DIM + label + "</col>");
 			}
-			String owners = ownerLabel(position(entry), entry.getIdentifier());
-			if (!owners.isEmpty())
+			else if (!owners.isEmpty())
 			{
 				String suffix = " <col=ffc56a>[" + owners + "]</col>";
-				if (!entry.getTarget().endsWith(suffix)) entry.setTarget(entry.getTarget() + suffix);
+				if (!target.endsWith(suffix)) entry.setTarget(target + suffix);
 			}
 		}
+	}
+
+	private boolean protectionEnabled()
+	{
+		return config.takePriority() && isIron() && (config.iron() || (config.protect() && !drops.isEmpty()))
+			&& !(config.shift() && client.isKeyPressed(KeyCode.KC_SHIFT));
 	}
 
 	private boolean isTake(MenuEntry entry)
@@ -645,20 +729,17 @@ public class IronPartyPlugin extends Plugin
 		return view.getScene().getTiles()[view.getPlane()][x][y];
 	}
 
-	private boolean protect(MenuEntry entry, boolean otherItems)
+	private boolean protect(WorldPoint point, int id)
 	{
-		WorldPoint point = position(entry);
 		Map<Integer, Map<Long, SharedDrop>> items = drops.get(point);
-		int id = entry.getIdentifier();
-		if (items != null && items.containsKey(id) && !items.get(id).isEmpty())
-		{
-			return config.protect() && !items.get(id).containsKey(party.getLocalMember().getMemberId());
-		}
-		if (!otherItems) return false;
+		Map<Long, SharedDrop> owners = items == null ? null : items.get(id);
+		boolean tracked = owners != null && !owners.isEmpty();
+		if (tracked && (!config.protect() || owners.containsKey(party.getLocalMember().getMemberId()))) return false;
+		if (!tracked && !config.iron()) return false;
 		Tile tile = sceneTile(point);
 		List<TileItem> ground = tile == null ? null : tile.getGroundItems();
-		if (ground == null) return false;
-		boolean other = false;
+		if (ground == null) return tracked;
+		boolean other = tracked;
 		for (TileItem item : ground)
 		{
 			if (item.getId() != id) continue;
@@ -671,17 +752,14 @@ public class IronPartyPlugin extends Plugin
 	@Subscribe(priority = -100)
 	public void onPostMenuSort(PostMenuSort e)
 	{
-		if (!config.takePriority() || !active() || (drops.isEmpty() && !config.iron())
-			|| (config.shift() && client.isKeyPressed(KeyCode.KC_SHIFT))) return;
-		boolean otherItems = config.iron() && isIron();
-		if (!otherItems && (!config.protect() || drops.isEmpty())) return;
+		if (!active() || !protectionEnabled()) return;
 		MenuEntry[] entries = client.getMenu().getMenuEntries();
 		List<MenuEntry> protectedTakes = new ArrayList<>();
 		List<MenuEntry> normal = new ArrayList<>();
 		int walk = -1;
 		for (MenuEntry entry : entries)
 		{
-			if (isTake(entry) && protect(entry, otherItems))
+			if (isTake(entry) && protect(position(entry), entry.getIdentifier()))
 			{
 				entry.setDeprioritized(true);
 				protectedTakes.add(entry);
@@ -733,10 +811,11 @@ public class IronPartyPlugin extends Plugin
 	{
 		if (e.getNewQuantity() > e.getOldQuantity())
 		{
-			matchDrop(e.getTile(), e.getItem());
+			matchDrop(e.getTile().getWorldLocation(), e.getItem(), true);
 		}
 		else if (e.getNewQuantity() < e.getOldQuantity())
 		{
+			beforeMovement.remove(e.getItem());
 			tracker.removed(e.getTile().getWorldLocation(), e.getItem().getId(), client.getTickCount());
 		}
 	}

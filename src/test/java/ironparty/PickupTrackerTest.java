@@ -53,10 +53,22 @@ public class PickupTrackerTest
 	}
 
 	@Test
+	public void partialPickupDoesNotExpireOtherOwnersOrTheRemainingStack()
+	{
+		tracker.observe(2L, 11L, tile, 385, 1);
+		tracker.observe(3L, 12L, tile, 385, 1);
+		tracker.removed(tile, 385, 5);
+		tracker.retire(2L, 11L, 5);
+		assertEquals(-1, tracker.report(2L, 11L, 50000));
+		assertEquals(385, tracker.report(3L, 12L, 50000));
+	}
+
+	@Test
 	public void reportsExpireAndCannotCrossSessions()
 	{
 		long token = tracker.issue(tile, 385, 1);
 		tracker.removed(tile, 385, 10);
+		tracker.retire(0, token, 10);
 		assertEquals(-1, tracker.report(token, 17));
 		long fresh = tracker.issue(tile, 385, 20);
 		tracker.reset();

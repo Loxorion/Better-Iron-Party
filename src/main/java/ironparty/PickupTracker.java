@@ -50,29 +50,25 @@ final class PickupTracker
 
 	long issue(WorldPoint point, int id, int tick)
 	{
-		return issue(point, id, tick, 300);
-	}
-
-	long issue(WorldPoint point, int id, int tick, int lifetime)
-	{
 		long key = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
-		observe(0, key, point, id, tick, lifetime);
+		observe(0, key, point, id, tick);
 		return key;
 	}
 
 	void observe(long member, long key, WorldPoint point, int id, int tick)
 	{
-		observe(member, key, point, id, tick, 300);
+		observe(member, key, point, id, tick, 0);
 	}
 
 	void observe(long member, long key, WorldPoint point, int id, int tick, int lifetime)
 	{
 		if (key != 0 && (issued.size() < 2048 || issued.containsKey(key)))
 		{
-			Drop existing = issued.putIfAbsent(key, new Drop(member, point, id, tick + lifetime));
+			int expiry = lifetime == 0 ? Integer.MAX_VALUE : tick + lifetime;
+			Drop existing = issued.putIfAbsent(key, new Drop(member, point, id, expiry));
 			if (existing != null && existing.member == member && existing.point.equals(point) && existing.item == id)
 			{
-				existing.expiry = Math.max(existing.expiry, tick + lifetime);
+				existing.expiry = Math.max(existing.expiry, expiry);
 			}
 		}
 	}
@@ -95,18 +91,21 @@ final class PickupTracker
 			disappeared = true;
 			deadline = Math.min(deadline, tick + 1);
 		}
-		expire(point, id, tick);
 	}
 
-	void expire(WorldPoint point, int id, int tick)
+	// Allow a teammate's confirmation to arrive just after the owner's removal.
+	void retire(long member, long key, int tick)
 	{
-		for (Drop d : issued.values())
+		Drop drop = issued.get(key);
+		if (drop != null && drop.member == member)
 		{
-			if (d.item == id && d.point.equals(point))
-			{
-				d.expiry = Math.min(d.expiry, tick + 6);
-			}
+			drop.expiry = Math.min(drop.expiry, tick + 6);
 		}
+	}
+
+	void forget(long member)
+	{
+		issued.values().removeIf(d -> d.member == member);
 	}
 
 	int pendingItem()
