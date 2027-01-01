@@ -6,7 +6,7 @@ Keep track of supplies an Ironman or Group Ironman drops during a group activity
 
 ![Anglerfish on the ground and the Take entry both show LoxorionIron as the owner.](docs/images/anglerfish.png)
 
-**In-game example.** LoxorionIron dropped the Anglerfish. Their name appears above the fish and beside **Take** in the right-click menu. Another iron in the party sees a gray **Take** entry below **Walk here** with protection enabled.
+**In-game example.** LoxorionIron dropped the Anglerfish. Their name appears above the fish and beside **Take** in the right-click menu. A teammate in the party sees a gray **Take** entry below **Walk here** with protection enabled.
 
 Open RuneLite → Configuration, search for **Better Iron Party**, then open its settings. In **Language / Idioma**, choose **English** (default), **Português** or **Español**. Each plugin remembers its own choice. Switch languages without leaving the party. The settings panel follows the selection while the plugin is active. Hover over a setting for help.
 
@@ -18,7 +18,7 @@ Click **Developed by Loxorion** at the bottom of the sidebar to open this versio
 
 ## Keep Take normal
 
-Open **Better Iron Party** and turn **Change Take priority** off. This restores the usual colors and priority for irons in a RuneLite Party. The two protection switches keep their saved values for when you turn it back on.
+Open **Better Iron Party** and turn off **Change Take priority** to restore the usual order for ordinary drops. The plugin still cancels another iron’s **Take** on confirmed CoX death potions.
 
 If you want the original menu wording as well, disable **Right-click names**. You can still see the owner on the ground, mark tiles and use pickup history. A separate menu plugin may also change the order.
 
@@ -34,7 +34,7 @@ If you want the original menu wording as well, disable **Right-click names**. Yo
 
 ## Check the version
 
-Open the plugin settings. If **Change Take priority** and **Sync existing drops** are missing, you have an earlier build. This guide follows the current repository. Clients using the older build can receive new announcements, but their records can expire. Update both clients for tracking until removal.
+This guide covers **1.1.1**. Check the version on each player’s Plugin Hub card. A teammate running 1.1.0 can see an owner’s name and still have **Take** first on a regular account. The iron and the teammate both need the update for death drops in Chambers of Xeric (CoX).
 
 ## Choose how to handle Take
 
@@ -47,11 +47,37 @@ Open the plugin settings. If **Change Take priority** and **Sync existing drops*
 ## Before the first drop
 
 1. In RuneLite, enable **Party** and **Better Iron Party** on the iron's client and each teammate's client. Join the same **RuneLite Party** and use the same world. Joining a raid or friends chat by itself does not connect the plugins.
-2. Wait until everyone is logged in and visible in the party list. Have the iron manually choose **Drop** on one spare inventory item while standing still on an empty tile. The plugin watches for the matching ground item at the iron's position within three game ticks.
+2. Wait until you can see everyone in the party list. Ask the iron to choose **Drop** on one spare item on an empty tile. The plugin checks for a matching item for up to three ticks, including tiles the iron moves across.
 3. Once the item is visible to a teammate, check the label and right-click menu. Test with one item per tile before dropping a pile of supplies.
 4. If the iron wants it back, they can pick it up normally. Reclaiming their own item creates no pickup report.
 
-The drop detector matches the inventory action, item ID and tile for any manually dropped item, including a spade, Xeric's aid, food or an addition to a stack. When the game provides no ownership flag, the item must also leave the selected slot and its total inventory count must decrease. Monster loot, items already on the floor when you joined and items from a player without the plugin can lack an owner label.
+The drop detector matches the inventory action, item ID and tile for a manually dropped item, including a spade, Xeric's aid, food or an addition to a stack. When the game provides no ownership flag, the item must also leave the selected slot and its total inventory count must decrease. Monster loot, items already on the floor when you joined and items from a player without the plugin can lack an owner label.
+
+## What changed in 1.1.1
+
+### Why a teammate picked up a potion at Vespula
+
+At Vespula, an iron died and a teammate on a regular account picked up one of the potions by accident. **Take** was still the first option. In 1.1.0, the plugin looked for a **Drop** click to identify the owner. Death puts supplies on the floor automatically. Even when the party knew who dropped an item, the plugin only moved **Take** down the menu on iron accounts.
+
+In CoX, the iron’s client now checks which raid potions and cooked raid food left the inventory and appeared on the death tile within six game ticks. It shares the matches with the party. This works even if the item appears before the death event in the same tick. If the client misses the ground or inventory update, the item may go unmarked.
+
+### What happens when you click
+
+Everyone needs **Party** and **Better Iron Party** in the same RuneLite Party and world. The iron enables **Share iron drops**. Teammates enable **Change Take priority** and **Protect party drops**. Turn on **Right-click names** to see the owner. Protection begins when the message arrives.
+
+| Who is looking at Alex’s potion? | What they see and can do |
+| --- | --- |
+| Alex, the only tracked owner | Green `Take Xeric's aid (4) [Iron: Alex]` appears above **Walk here** and other ground pickups. Alex can reclaim it with a left click. |
+| Ben, another iron or group iron | **Take** appears in gray below **Walk here**. For a confirmed CoX death potion, the plugin cancels Ben’s **Take** even with Shift or the priority switch off. |
+| Sam, a regular account | **Walk here** comes before the gray **Take**. Sam can right-click and choose **Take**, or hold Shift and click with **Shift override** enabled. |
+
+If Ben also dies, he sees his own supplies in green and Alex’s in gray. Alex sees the reverse. Different doses or tiles get separate labels. Two identical potions on one tile share a menu target. You’ll see `[Iron: Alex] [Iron: Ben]`. The client cannot choose a particular copy, so both irons can be blocked while both records are active.
+
+The click restriction applies only to confirmed **death potions in CoX**. Food and manual drops use menu priority. Each client applies its own protection. Anyone outside the RuneLite Party or using a client without this update may still be able to pick up the item.
+
+### Why a name could disappear while running
+
+The old check could miss a drop if the iron moved between clicking **Drop** and seeing the item appear. The plugin now remembers the tiles the iron crossed during the three-tick check and handles several identical drops from different inventory slots. Once confirmed, the mark stays at the original tile until removal or the end of the tracking session. The six-tick death check only identifies a new drop. It never sets the lifetime of a label.
 
 ## Joining a room after a drop
 
@@ -76,8 +102,8 @@ Suppose **Alex** is an iron, **Sam** is a regular account and **Lee** is another
 
 | Player | Ground label | Menu and history |
 | --- | --- | --- |
-| Alex | `Raw monkfish - Iron: Alex` | `Take Raw monkfish [Iron: Alex]` keeps its usual priority. Reclaiming it creates no report. |
-| Sam | `Raw monkfish - Iron: Alex` | The owner's name appears on the Take entry. Take keeps its usual color and priority. A confirmed manual pickup can be reported under Sam's name. |
+| Alex | `Raw monkfish - Iron: Alex` | Take appears in green above Walk here. Reclaiming the item creates no report. |
+| Sam | `Raw monkfish - Iron: Alex` | The owner's name appears on the Take entry. Take appears in gray below Walk here with party protection on. A confirmed manual pickup can be reported under Sam's name. |
 | Lee | `Raw monkfish - Iron: Alex` | Take and the item name appear in gray below Walk here with protection enabled. Iron accounts do not send pickup reports. |
 | Party member without Better Iron Party | No Better Iron Party label | This client cannot supply the plugin's pickup confirmation. |
 
@@ -85,13 +111,13 @@ Suppose **Alex** is an iron, **Sam** is a regular account and **Lee** is another
 
 ## How Take protection works
 
-Only Ironman and Group Ironman accounts in a RuneLite Party get gray, lower-priority **Take** entries. Regular accounts in the party still see owner names. Outside a party, the plugin leaves the menu alone.
+In a RuneLite Party, **Protect party drops** puts a gray **Take** below **Walk here** for supplies shared by another iron. This works on regular accounts too. Outside the party the menu stays unchanged.
 
-The plugin changes menu priority. You can still open the menu and choose **Take** manually. When **Walk here** is available, protected Take entries move below it. The game decides whether the account may take the item. A changed menu order does not grant ownership or prevent another player from picking something up.
+On a regular account you can select a gray **Take** manually. On an iron account the plugin also cancels **Take** on [another iron’s confirmed CoX death potion](#what-happens-when-you-click).
 
-* **Tracked party drop.** The plugin uses the party's drop record first. **Protect party drops** dims the whole Take entry and moves it below Walk here only for Ironman and Group Ironman accounts in an active RuneLite Party. If the local player is listed as an owner, the plugin preserves the usual priority.
+* **Tracked party drop.** With **Protect party drops** enabled, the sole tracked iron owner sees a green Take above Walk here and other ground pickups. Other party members see a gray Take below Walk here.
 * **Other ground item.** For Ironman and Group Ironman accounts, **Protect other items as iron** also checks the game's ownership flags. Items marked as other or group can be deprioritized. Items recognized as your own are exempt. The plugin needs a tracked party drop to display an owner's name.
-* **Intentional pickup.** Hold **Shift** before opening the menu or clicking to bypass this plugin's priority change. Other menu plugins may still affect the order. Shift leaves labels and reporting active. Release Shift to restore protection.
+* **Intentional pickup on a regular account.** Hold **Shift** before opening the menu or clicking to bypass this plugin's priority change. Other menu plugins may still affect the order. Shift leaves labels and reporting active. Release Shift to restore protection.
 
 ## Settings
 
@@ -99,21 +125,21 @@ Open **RuneLite → Configuration → Better Iron Party**. All eleven switches s
 
 | Option | When enabled | When to turn it off |
 | --- | --- | --- |
-| **Change Take priority** | Allows the two protection settings to reorder Take. | Keep normal Take priority for everyone and retain the visual features. |
-| **Protect party drops** | Lowers Take priority for another party iron's tracked drops. | Keep owner labels while leaving tracked Take entries in their usual order. |
+| **Change Take priority** | Reorders Take for ordinary drops in a party. | Restore the usual order for ordinary drops. Other irons still cannot take confirmed CoX death potions. |
+| **Protect party drops** | Highlights your own tracked iron supplies in green and lowers other irons’ shared Take entries in gray, including on regular accounts. | Keep names without changing the usual order of ordinary party drops. |
 | **Protect other items as iron** | Applies the additional ownership check to untracked ground items on iron accounts while in a party. | Limit protection to shared iron drops. Regular accounts ignore this extra check. |
-| **Shift override** | Lets you temporarily bypass the priority change. | Keep protection when you use Shift for another menu action. |
+| **Shift override** | Hold Shift to restore normal pickup priority. Other irons still cannot take a confirmed CoX death potion. | Keep the usual protection while holding Shift. |
 | **Mark drop tiles** | Draws an outline around tiles containing visible tracked items. | Keep the item labels without a ground outline. |
 | **Ground labels** | Shows the item and its owners above the tile, including your own name. | Use the right-click menu to read ownership in crowded rooms. |
 | **Right-click names** | Appends the owners' names to Take for every tracked item. | Keep your usual menu text while retaining protection and ground labels. |
 | **Share pickups** | Sends your matching pickup reports to RuneLite Party as a regular account. | Stop sending your own pickup reports. You can still receive teammates' reports. |
 | **Pickup history** | Adds recognized reports to your sidebar, including your own eligible pickups. | Hide the sidebar and clear its local history. Sending pickups remains a separate setting. |
-| **Share iron drops** | Announces new tracked iron drops, removals and their identifiers to the party. | Stop sharing your own iron drops. Your client withdraws its active marks. |
+| **Share iron drops** | Shares manual drops, matched CoX death supplies and removals. | Stop sharing your iron’s drops and withdraw its current marks. |
 | **Sync existing drops** | Requests existing drops and allows owners to answer same-world requests. | Skip recovery of earlier announcements while continuing to receive new live drops. |
 
 ### Example setups
 
-* **Regular account helping at CoX.** Leave **Right-click names** on to identify supplies while keeping the usual Take priority. Disable **Mark drop tiles** if your floor already has many markers.
+* **Regular account helping at CoX.** Enable **Change Take priority** and **Protect party drops**. Keep **Right-click names** on to see the owner. Release Shift before opening the menu.
 * **Iron sharing a crowded room.** Keep both protection options on. Disable **Shift override** if you frequently hold Shift while walking. Check for your name beside the supply before taking it.
 * **Labels with regular Take priority.** Turn off **Change Take priority** and **Share pickups**. Keep **Ground labels** and **Right-click names**. Iron drops are still announced when **Share iron drops** is on.
 * **No sidebar.** Turn off **Pickup history** to remove the bottle icon and clear the local panel. Keep **Share pickups** on if your team still wants your reports.
@@ -153,7 +179,7 @@ A ground item disappearing by itself is insufficient. Two identical items on the
 
 | Message | Contents | Trigger |
 | --- | --- | --- |
-| Drop or removal | World, tile coordinates and plane, item ID, removal flag, and a temporary drop identifier, a compatibility timer for older clients and a replay flag. | An iron manually drops an item that the client matches, or the tracked item leaves the tile. |
+| Drop or removal | World, tile coordinates, plane, item ID, drop identifier, removal and sync flags, whether the item is a CoX death potion, and a timer for older clients. | The iron drops an item, loses a matching supply on death in CoX, or the item leaves the tile. |
 | Sync request | Current world. | Joining the party, loading the scene or turning sync back on. Participating owners can resend their active drops. |
 | Pickup | Owner's party member ID and the drop identifier. | A regular account confirms a matching Take with sharing enabled. |
 
@@ -166,7 +192,7 @@ RuneLite Party supplies the sender identity and display name. Each client resolv
 | Symptom | What to check |
 | --- | --- |
 | My teammate sees no name | Check the world and RuneLite party, enable **Ground labels** on the viewer and **Share iron drops** on the iron. For earlier drops, use [room sync](#joining-a-room-after-a-drop). Wait until the game makes it visible. |
-| A tile has a name but Take still comes first | Release Shift and check **Change Take priority** and **Protect party drops**. Inspect the normal ground menu for Take and Walk here. Temporarily check for other menu swaps. |
+| A teammate still sees Take first | Check the version on the teammate’s client, release Shift and enable **Change Take priority** and **Protect party drops** there. Check other menu swaps. The owner normally sees their own Take first. |
 | My own item has no owner suffix | Check **Share iron drops**, **Ground labels** and **Right-click names**. Earlier versions hid the owner's own name. |
 | An iron sees a protected item without a name | The game's ownership flag can trigger extra iron protection even without a party drop message. |
 | A pickup is absent from the sidebar | Confirm the picker was a regular account with sharing on. Check that the viewer had **Pickup history** on when the report arrived and had received the drop details. Try one item on an empty tile without another menu action. |

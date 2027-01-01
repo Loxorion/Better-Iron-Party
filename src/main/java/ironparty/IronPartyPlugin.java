@@ -12,6 +12,7 @@ import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.party.*;
@@ -46,17 +47,20 @@ public class IronPartyPlugin extends Plugin
 	@Inject private OverlayManager overlays;
 
 	private final PickupTracker tracker = new PickupTracker();
+	private final CoxDeathSupplies raid = new CoxDeathSupplies();
 
 	private static final class SharedDrop
 	{
 		final long token;
 		final boolean tokenRequired;
+		final boolean deathPotion;
 		int missingSince = -1;
 
-		SharedDrop(long token, boolean tokenRequired)
+		SharedDrop(long token, boolean tokenRequired, boolean deathPotion)
 		{
 			this.token = token;
 			this.tokenRequired = tokenRequired;
+			this.deathPotion = deathPotion;
 		}
 	}
 
@@ -92,6 +96,7 @@ public class IronPartyPlugin extends Plugin
 	private boolean rebind;
 	private boolean replyPending;
 	private static final int LEGACY_LIFETIME = 10000;
+	private static final String MINE = "<col=84ef91>";
 	private static final String DIM = "<col=9f9f9f>";
 	private boolean historyVisible;
 	private volatile boolean running;
@@ -147,6 +152,7 @@ public class IronPartyPlugin extends Plugin
 		rebind = false;
 		replyPending = false;
 		tracker.reset();
+		raid.reset();
 		beforeMovement.clear();
 		pending.clear();
 		own.clear();
@@ -166,6 +172,7 @@ public class IronPartyPlugin extends Plugin
 		if ("shareDrops".equals(event.getKey()) && !config.shareDrops())
 		{
 			thread.invokeLater(() -> {
+				raid.reset();
 				pending.clear();
 				beforeMovement.clear();
 				own.clear();
@@ -224,6 +231,7 @@ public class IronPartyPlugin extends Plugin
 		}
 		if (e.getGameState() == GameState.LOADING)
 		{
+			raid.reset();
 			// Scene rebuilds replace TileItem identities. Preserve the party's world coordinates.
 			own.clear();
 			pending.clear();
@@ -289,6 +297,14 @@ public class IronPartyPlugin extends Plugin
 			}
 		}
 		resolveDrops(tick);
+		if (isIron() && config.shareDrops() && client.getLocalPlayer() != null)
+		{
+			raid.tick(client, tick, (item, point) -> trackDrop(item, point, CoxDeathSupplies.isPotion(item.getId())));
+		}
+		else
+		{
+			raid.reset();
+		}
 		drops.values().removeIf(items -> {
 			items.values().removeIf(Map::isEmpty);
 			return items.isEmpty();
@@ -310,11 +326,21 @@ public class IronPartyPlugin extends Plugin
 	public void onMenuOptionClicked(MenuOptionClicked e)
 	{
 		tracker.cancel();
-		if (active() && config.report() && isTake(e.getMenuEntry()) && !isIron())
+		if (!active() || e.isConsumed()) return;
+		MenuEntry entry = e.getMenuEntry();
+		if (isTake(entry))
 		{
-			startTake(e.getMenuEntry());
+			// A main can deliberately select the gray Take entry. Other irons cannot.
+			if (isIron() && reservedPotion(position(entry), entry.getIdentifier()))
+			{
+				e.consume();
+				client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", config.language().text("Potion reserved for its iron."), null);
+				return;
+			}
+			if (!isIron() && config.report()) startTake(entry);
+			return;
 		}
-		if (active() && e.getWidgetId() == InterfaceID.Inventory.ITEMS && !e.isConsumed()
+		if (e.getWidgetId() == InterfaceID.Inventory.ITEMS
 			&& "Drop".equalsIgnoreCase(Text.removeTags(e.getMenuOption()))
 			&& config.shareDrops() && isIron() && client.getLocalPlayer() != null)
 		{
@@ -331,9 +357,29 @@ public class IronPartyPlugin extends Plugin
 	}
 
 	@Subscribe
+	public void onActorDeath(ActorDeath e)
+	{
+		Player player = client.getLocalPlayer();
+		if (player != null && e.getActor() == player && active() && isIron() && config.shareDrops())
+		{
+			raid.death(client, player.getWorldLocation());
+		}
+	}
+
+	@Subscribe
 	public void onItemSpawned(ItemSpawned e)
 	{
-		matchDrop(e.getTile().getWorldLocation(), e.getItem(), true);
+		groundSupply(e.getTile(), e.getItem());
+	}
+
+	private void groundSupply(Tile tile, TileItem item)
+	{
+		WorldPoint point = tile.getWorldLocation();
+		matchDrop(point, item, true);
+		if (CoxDeathSupplies.isSupply(item.getId()) && active() && isIron() && config.shareDrops())
+		{
+			raid.spawn(client, point, item);
+		}
 	}
 
 	private void matchDrop(WorldPoint point, TileItem item, boolean deferMovement)
@@ -397,15 +443,23 @@ public class IronPartyPlugin extends Plugin
 
 	private void trackDrop(TileItem item, WorldPoint point)
 	{
-		if (own.put(item, point) == null && localDrop(point, item.getId()) == null)
+		trackDrop(item, point, false);
+	}
+
+	private void trackDrop(TileItem item, WorldPoint point, boolean deathPotion)
+	{
+		own.put(item, point);
+		SharedDrop previous = localDrop(point, item.getId());
+		if (previous == null || (deathPotion && !previous.deathPotion))
 		{
-			share(point, item.getId(), false);
+			share(point, item.getId(), false, deathPotion);
 		}
 	}
 
 	@Subscribe
 	public void onItemDespawned(ItemDespawned e)
 	{
+		raid.remove(e.getItem());
 		beforeMovement.remove(e.getItem());
 		pending.values().removeIf(drop -> drop.candidate == e.getItem());
 		tracker.removed(e.getTile().getWorldLocation(), e.getItem().getId(), client.getTickCount());
@@ -416,17 +470,18 @@ public class IronPartyPlugin extends Plugin
 			&& own.entrySet().stream().noneMatch(other ->
 			point.equals(other.getValue()) && other.getKey().getId() == e.getItem().getId()))
 		{
-			share(point, e.getItem().getId(), true);
+			share(point, e.getItem().getId(), true, false);
 		}
 	}
 
-	private void share(WorldPoint point, int id, boolean removed)
+	private void share(WorldPoint point, int id, boolean removed, boolean deathPotion)
 	{
 		SharedDrop previous = localDrop(point, id);
 		if (removed && previous == null) return;
-		long token = removed ? previous.token : tracker.issue(point, id, client.getTickCount());
+		long token = previous != null ? previous.token : tracker.issue(point, id, client.getTickCount());
 		IronPartyDrop msg = announcement(point, id, token);
 		msg.removed = removed;
+		msg.deathPotion = deathPotion;
 		recordDrop(msg, party.getLocalMember().getMemberId());
 		if (config.shareDrops()) party.send(msg);
 	}
@@ -490,7 +545,7 @@ public class IronPartyPlugin extends Plugin
 				if (tick - drop.missingSince >= 3)
 				{
 					own.entrySet().removeIf(e -> point.equals(e.getValue()) && e.getKey().getId() == id);
-					share(point, id, true);
+					share(point, id, true, false);
 				}
 			});
 		});
@@ -534,6 +589,7 @@ public class IronPartyPlugin extends Plugin
 			if (drop == null || drop.missingSince >= 0) return;
 			IronPartyDrop reply = announcement(point, id, drop.token);
 			reply.replay = true;
+			reply.deathPotion = drop.deathPotion;
 			party.send(reply);
 		}));
 	}
@@ -586,9 +642,12 @@ public class IronPartyPlugin extends Plugin
 		{
 			tracker.observe(source, msg.dropId, point, msg.itemId, tick);
 		}
+		// A late replay for the same token must not downgrade an already confirmed death.
+		boolean deathPotion = msg.dropId > 0 && CoxDeathSupplies.isPotion(msg.itemId)
+			&& (msg.deathPotion || (previous != null && previous.token == msg.dropId && previous.deathPotion));
 		drops.computeIfAbsent(point, p -> new HashMap<>())
 			.computeIfAbsent(msg.itemId, id -> new HashMap<>())
-			.put(sender, new SharedDrop(msg.dropId, msg.untilRemoved && msg.dropId > 0));
+			.put(sender, new SharedDrop(msg.dropId, msg.untilRemoved && msg.dropId > 0, deathPotion));
 	}
 
 	private void rememberRemoval(long member, long token)
@@ -598,7 +657,7 @@ public class IronPartyPlugin extends Plugin
 		if (tokens.size() > 256) tokens.remove(tokens.iterator().next());
 	}
 
-	private String ownerLabel(WorldPoint point, int itemId)
+	private String ownerLabel(WorldPoint point, int itemId, boolean menu)
 	{
 		Map<Integer, Map<Long, SharedDrop>> items = drops.get(point);
 		if (items == null || !items.containsKey(itemId)) return "";
@@ -615,12 +674,15 @@ public class IronPartyPlugin extends Plugin
 			}
 			if (name != null && !name.isBlank()) names.add(Text.removeTags(name));
 		}
-		return names.isEmpty() ? "" : config.language().text("Iron: ") + String.join(", ", names);
+		if (names.isEmpty()) return "";
+		String prefix = config.language().text("Iron: ");
+		// A Take entry identifies a tile and item ID, not a specific copy on that tile.
+		return prefix + String.join(menu ? "] [" + prefix : ", ", names);
 	}
 
 	String groundLabel(WorldPoint point, int itemId)
 	{
-		String owners = ownerLabel(point, itemId);
+		String owners = ownerLabel(point, itemId, false);
 		return owners.isEmpty() ? "" : client.getItemDefinition(itemId).getName() + " - " + owners;
 	}
 
@@ -669,22 +731,24 @@ public class IronPartyPlugin extends Plugin
 		if (!active()) return;
 		boolean names = config.menu() && !drops.isEmpty();
 		boolean dim = protectionEnabled();
-		if (!names && !dim) return;
+		if (!names && !dim && (!isIron() || !hasReservedPotions())) return;
 		for (MenuEntry entry : e.getMenuEntries())
 		{
 			if (!isTake(entry)) continue;
 			WorldPoint point = position(entry);
 			int id = entry.getIdentifier();
-			String owners = names ? ownerLabel(point, id) : "";
+			String owners = names ? ownerLabel(point, id, true) : "";
 			String target = entry.getTarget();
-			if (dim && protect(point, id))
+			TakePriority priority = takePriority(point, id, dim);
+			if (priority != TakePriority.NORMAL)
 			{
+				String color = priority == TakePriority.MINE ? MINE : DIM;
 				// Ground Items may already have colored the name, quantity or price.
 				String label = Text.removeTags(target);
 				String suffix = owners.isEmpty() ? "" : " [" + owners + "]";
 				if (!suffix.isEmpty() && !label.endsWith(suffix)) label += suffix;
-				entry.setOption(DIM + Text.removeTags(entry.getOption()) + "</col>");
-				entry.setTarget(DIM + label + "</col>");
+				entry.setOption(color + Text.removeTags(entry.getOption()) + "</col>");
+				entry.setTarget(color + label + "</col>");
 			}
 			else if (!owners.isEmpty())
 			{
@@ -696,7 +760,7 @@ public class IronPartyPlugin extends Plugin
 
 	private boolean protectionEnabled()
 	{
-		return config.takePriority() && isIron() && (config.iron() || (config.protect() && !drops.isEmpty()))
+		return config.takePriority() && ((config.protect() && !drops.isEmpty()) || (config.iron() && isIron()))
 			&& !(config.shift() && client.isKeyPressed(KeyCode.KC_SHIFT));
 	}
 
@@ -729,13 +793,62 @@ public class IronPartyPlugin extends Plugin
 		return view.getScene().getTiles()[view.getPlane()][x][y];
 	}
 
-	private boolean protect(WorldPoint point, int id)
+	private boolean hasReservedPotions()
 	{
+		if (drops.isEmpty() || client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON) != 1) return false;
+		long local = party.getLocalMember().getMemberId();
+		return drops.values().stream().flatMap(items -> items.values().stream())
+			.anyMatch(owners -> reservedByAnother(owners, local));
+	}
+
+	private enum TakePriority
+	{
+		NORMAL, MINE, PROTECTED
+	}
+
+	private TakePriority takePriority(WorldPoint point, int id, boolean enabled)
+	{
+		// The Party member ID determines ownership. Two identical copies on the same
+		// tile cannot be targeted independently, so never promote a shared entry.
+		if (isIron() && reservedPotion(point, id)) return TakePriority.PROTECTED;
+		if (!enabled) return TakePriority.NORMAL;
 		Map<Integer, Map<Long, SharedDrop>> items = drops.get(point);
 		Map<Long, SharedDrop> owners = items == null ? null : items.get(id);
-		boolean tracked = owners != null && !owners.isEmpty();
-		if (tracked && (!config.protect() || owners.containsKey(party.getLocalMember().getMemberId()))) return false;
-		if (!tracked && !config.iron()) return false;
+		if (owners != null && !owners.isEmpty())
+		{
+			if (!config.protect()) return TakePriority.NORMAL;
+			if (owners.containsKey(party.getLocalMember().getMemberId()))
+			{
+				return owners.size() == 1 && isIron() ? TakePriority.MINE : TakePriority.NORMAL;
+			}
+		}
+		return protect(point, id, owners != null && !owners.isEmpty()) ? TakePriority.PROTECTED : TakePriority.NORMAL;
+	}
+
+	private boolean reservedPotion(WorldPoint point, int id)
+	{
+		if (!CoxDeathSupplies.isPotion(id)) return false;
+		Map<Integer, Map<Long, SharedDrop>> items = drops.get(point);
+		if (items == null) return false;
+		Map<Long, SharedDrop> owners = items.get(id);
+		if (owners == null) return false;
+		return reservedByAnother(owners, party.getLocalMember().getMemberId())
+			&& client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON) == 1;
+	}
+
+	private static boolean reservedByAnother(Map<Long, SharedDrop> owners, long local)
+	{
+		// Take has no per-copy identifier for identical potions on one tile.
+		for (Map.Entry<Long, SharedDrop> owner : owners.entrySet())
+		{
+			if (owner.getKey() != local && owner.getValue().deathPotion) return true;
+		}
+		return false;
+	}
+
+	private boolean protect(WorldPoint point, int id, boolean tracked)
+	{
+		if (!tracked && (!config.iron() || !isIron())) return false;
 		Tile tile = sceneTile(point);
 		List<TileItem> ground = tile == null ? null : tile.getGroundItems();
 		if (ground == null) return tracked;
@@ -752,27 +865,42 @@ public class IronPartyPlugin extends Plugin
 	@Subscribe(priority = -100)
 	public void onPostMenuSort(PostMenuSort e)
 	{
-		if (!active() || !protectionEnabled()) return;
+		if (!active()) return;
+		boolean dim = protectionEnabled();
+		if (!dim && (!isIron() || !hasReservedPotions())) return;
 		MenuEntry[] entries = client.getMenu().getMenuEntries();
 		List<MenuEntry> protectedTakes = new ArrayList<>();
+		List<MenuEntry> mine = new ArrayList<>();
 		List<MenuEntry> normal = new ArrayList<>();
 		int walk = -1;
+		int lastGround = 0;
 		for (MenuEntry entry : entries)
 		{
-			if (isTake(entry) && protect(position(entry), entry.getIdentifier()))
+			boolean take = isTake(entry);
+			TakePriority priority = take ? takePriority(position(entry), entry.getIdentifier(), dim) : TakePriority.NORMAL;
+			if (priority == TakePriority.PROTECTED)
 			{
 				entry.setDeprioritized(true);
 				protectedTakes.add(entry);
+			}
+			else if (priority == TakePriority.MINE)
+			{
+				entry.setDeprioritized(false);
+				mine.add(entry);
+				lastGround = normal.size();
 			}
 			else
 			{
 				if (entry.getType() == MenuAction.WALK) walk = normal.size();
 				normal.add(entry);
+				if (take || entry.getType() == MenuAction.WALK) lastGround = normal.size();
 			}
 		}
-		// RuneLite stores the visible menu in reverse order.
-		if (!protectedTakes.isEmpty())
+		// Reverse display order: keep other actions intact and prefer our Take over Walk
+		// and other ground pickups, without jumping ahead of NPCs or objects.
+		if (!protectedTakes.isEmpty() || !mine.isEmpty())
 		{
+			normal.addAll(lastGround, mine);
 			normal.addAll(Math.max(0, walk), protectedTakes);
 			client.getMenu().setMenuEntries(normal.toArray(entries));
 		}
@@ -811,7 +939,7 @@ public class IronPartyPlugin extends Plugin
 	{
 		if (e.getNewQuantity() > e.getOldQuantity())
 		{
-			matchDrop(e.getTile().getWorldLocation(), e.getItem(), true);
+			groundSupply(e.getTile(), e.getItem());
 		}
 		else if (e.getNewQuantity() < e.getOldQuantity())
 		{

@@ -8,6 +8,7 @@ public final class IronPartyDrop extends PartyMemberMessage
 	long dropId;
 	// Updated clients keep the record until removal. The timer is for older clients.
 	boolean untilRemoved;
+	boolean deathPotion;
 	int remainingTicks;
 	boolean replay;
 	int world;

@@ -17,7 +17,7 @@ public interface IronPartyConfig extends Config
 	@ConfigItem(keyName = "takePriority", name = "Change Take priority", description = "Turn off to leave Take in its normal position for every account, including irons", position = -1)
 	default boolean takePriority() { return true; }
 
-	@ConfigItem(keyName = "protect", name = "Protect party drops", description = "On iron accounts in a RuneLite party, dim Take and move it below Walk here for another iron's drops", position = 0)
+	@ConfigItem(keyName = "protect", name = "Protect party drops", description = "In a RuneLite party, prioritize your own tracked iron drops in green and lower other irons' drops in gray", position = 0)
 	default boolean protect() { return true; }
 
 	@ConfigItem(keyName = "iron", name = "Protect other items as iron", description = "In a RuneLite party, also dim and deprioritize other players' ground items on iron accounts", position = 1)

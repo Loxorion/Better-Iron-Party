@@ -6,7 +6,7 @@ Better Iron Party identifica los objetos que deja un Ironman o Group Ironman. Pu
 
 ![El nombre LoxorionIron aparece sobre el Anglerfish en el suelo y en la opción Take del menú.](docs/images/anglerfish.png)
 
-**Ejemplo en el juego.** LoxorionIron dejó el Anglerfish en el suelo. Su nombre aparece sobre el pez y junto a **Take** en el menú del clic derecho. En la cuenta de otro iron con la protección activa, **Walk here** aparece encima de **Take**.
+**Ejemplo en el juego.** LoxorionIron dejó el Anglerfish en el suelo. Su nombre aparece sobre el pez y junto a **Take** en el menú del clic derecho. En la cuenta de un compañero con la protección activa, **Walk here** aparece encima de **Take**.
 
 ## Primeros pasos
 
@@ -21,7 +21,7 @@ Con el complemento activo elige **Language / Idioma → Español**. La primera l
 
 ### Controlar la prioridad de Take
 
-Desactiva **Cambiar prioridad de Take** para conservar el menú habitual y las etiquetas. El plugin guarda las preferencias individuales. Para proteger los objetos de otros irons, activa esa opción y **Proteger objetos del grupo**. En una cuenta Ironman o Group Ironman dentro de la RuneLite Party, **Take** y el nombre del objeto ajeno aparecen en gris debajo de **Walk here**. Tus propios objetos y las cuentas normales conservan los colores y la prioridad habituales. Fuera de la RuneLite Party, el complemento deja el menú intacto. Con **Omitir con Shift**, mantén Shift antes de abrir el menú para recuperar la prioridad normal temporalmente.
+En la RuneLite Party, activa **Cambiar prioridad de Take** y **Proteger objetos del grupo**. Activa **Dueño en el menú** para ver el nombre junto a **Take**. Fuera de la Party, el complemento conserva el menú habitual.
 
 | Opción | Efecto |
 | --- | --- |
@@ -33,6 +33,32 @@ Desactiva **Cambiar prioridad de Take** para conservar el menú habitual y las e
 | Sincronizar objetos del suelo | Solicita y reenvía objetos activos al entrar en el grupo o cargar una sala. Actívala en ambos clientes si llegan en momentos distintos. |
 | Compartir recogidas | Envía al grupo las recogidas confirmadas de la cuenta normal. |
 | Historial de recogidas | Muestra el historial lateral. Borrar historial limpia la lista local. |
+
+## Cambios en la versión 1.1.1
+
+### ¿Por qué un compañero recogió la poción en Vespula?
+
+Un iron murió en Vespula y un compañero de cuenta normal recogió una de las pociones por accidente. **Take** seguía apareciendo primero. La versión 1.1.0 esperaba un clic en **Drop** para identificar al dueño. Al morir, las pociones caían automáticamente. Además, aunque la Party conociera al dueño, el complemento solo bajaba la prioridad de **Take** en las cuentas iron.
+
+Ahora, en Chambers of Xeric (CoX), el cliente del iron compara las pociones y la comida cocinada de la raid que perdió del inventario con los objetos que aparecieron en la casilla de la muerte en un plazo de seis ticks. Si falta la actualización del inventario o del suelo, el objeto puede quedar sin marcar.
+
+### Qué ve cada jugador
+
+Comprueba la versión **1.1.1** en el Plugin Hub de cada jugador. Todos deben estar en la misma RuneLite Party y en el mismo mundo. El iron activa **Compartir objetos del iron**. Sus compañeros activan **Cambiar prioridad de Take** y **Proteger objetos del grupo**. La protección comienza cuando llega el aviso.
+
+| ¿Quién mira la poción de Alex? | Qué ve en el menú |
+| --- | --- |
+| Alex, el único dueño identificado | `Take Xeric's aid (4) [Ironman: Alex]` aparece en verde encima de **Walk here** y las demás recogidas. Alex puede recogerla con el clic izquierdo. |
+| Ben, otro iron o Group Ironman | **Take** aparece en gris debajo de **Walk here**. Si el complemento confirma que Alex perdió la poción al morir en CoX, cancela el clic de Ben incluso con Shift o con la prioridad desactivada. |
+| Sam, cuenta normal (main) | **Walk here** aparece antes de **Take** en gris. Para recogerla a propósito, Sam puede elegir **Take** con el botón derecho o mantener Shift y hacer clic con **Omitir con Shift** activado. |
+
+Si Ben también muere, ve sus objetos en verde y los de Alex en gris. Alex ve lo contrario. Las dosis o casillas distintas muestran el nombre de cada dueño. Dos pociones idénticas en la misma casilla muestran `[Ironman: Alex] [Ironman: Ben]`. El juego no permite elegir una copia concreta, así que el complemento puede bloquear a ambos irons mientras sigan activos los dos registros.
+
+El bloqueo del clic solo se aplica a pociones identificadas al morir en CoX. La comida y los objetos que se dejan a mano siguen las reglas de prioridad del menú. Cada cliente aplica la protección al recibir el aviso. Los jugadores fuera de la Party o sin la actualización pueden recoger lo que permita el juego.
+
+### ¿Qué pasa si el iron está corriendo?
+
+El nombre podía faltar si el iron se movía entre el clic en **Drop** y la aparición del objeto. El complemento ahora comprueba las casillas recorridas durante los tres ticks de detección y distingue objetos iguales de distintas posiciones del inventario. Los seis ticks tras la muerte sirven para identificar el objeto. Una vez confirmado, el registro permanece en la casilla original sin límite de tiempo durante la sesión.
 
 ### Llegué después de que el iron dejara el objeto
 
@@ -52,7 +78,7 @@ Si falta la marca, comprueba el mundo, la party, la visibilidad y **Sincronizar 
 
 ## Prueba con dos cuentas
 
-Utiliza un objeto barato en una casilla vacía. Espera a que el iron aparezca en la lista de la Party, elige **Drop** a mano y permanece en la misma posición durante tres ticks. En la cuenta normal, comprueba que Take conserve su color y posición. Con otro iron de la Party, comprueba que Take aparezca en gris debajo de Walk here. Mantén Shift y vuelve a abrir el menú para recuperar la prioridad habitual. El dueño puede recuperar otro objeto para verificar que el historial omite esa devolución. Al cambiar de sala, espera tres ticks para la solicitud de sincronización. Se conserva el identificador del registro. Recoger de una vez una pila de 50 flechas genera un registro.
+Utiliza un objeto barato en una casilla vacía. Espera a que el iron aparezca en la lista de la Party, elige **Drop** a mano y permanece en la misma posición durante tres ticks. En la cuenta normal y en otro iron de la Party, comprueba que Take aparezca en gris debajo de Walk here. Mantén Shift y vuelve a abrir el menú para recuperar la prioridad habitual. El dueño puede recuperar otro objeto para verificar que el historial omite esa devolución. Al cambiar de sala, espera tres ticks para la solicitud de sincronización. Se conserva el identificador del registro. Recoger de una vez una pila de 50 flechas genera un registro.
 
 ## Resolver problemas
 
@@ -65,7 +91,7 @@ Utiliza un objeto barato en una casilla vacía. Espera a que el iron aparezca en
 
 ## Mensajes y privacidad
 
-RuneLite Party identifica al remitente. El grupo recibe el mundo, las coordenadas, la planta, el ID del objeto, un identificador de sesión, el indicador de sincronización y los avisos de retirada. Al sincronizar, el cliente indica su mundo. La confirmación de recogida incluye el identificador del dueño en la Party y el del objeto registrado. El inventario se compara localmente. El historial se guarda en memoria y el complemento no envía capturas de pantalla. Puedes desactivar por separado el envío de objetos y recogidas.
+RuneLite Party identifica al remitente. El grupo recibe el mundo, las coordenadas, la planta, el ID del objeto, un identificador del objeto soltado, una señal para las pociones perdidas al morir en CoX, el indicador de sincronización y los avisos de retirada. Al sincronizar, el cliente indica su mundo. La confirmación de recogida incluye el identificador del dueño en la Party y el del objeto registrado. El inventario se compara localmente. El historial se guarda en memoria y el complemento no envía capturas de pantalla. Puedes desactivar por separado el envío de objetos y recogidas.
 
 ## Compilar y comprobar
 
@@ -78,16 +104,16 @@ Con Gradle 8 y un JDK compatible con Java 11 ejecuta `gradle clean test jar`. El
 | Opción | Valor inicial | Cómo funciona |
 | --- | --- | --- |
 | Idioma | English | Idioma del panel y los mensajes. |
-| Cambiar prioridad de Take | Sí | Desactiva esta opción para conservar la posición normal de Take en todas las cuentas, incluidas las iron. |
-| Proteger objetos del grupo | Sí | En cuentas iron dentro de la Party, muestra Take en gris debajo de Walk here para objetos de otro iron. |
+| Cambiar prioridad de Take | Sí | Desactívala para conservar el orden habitual de objetos normales. La reserva de pociones de muerte en CoX sigue activa entre irons. |
+| Proteger objetos del grupo | Sí | Da prioridad a tus objetos de iron en verde y muestra los de otro iron en gris debajo de Walk here, también en cuentas normales. |
 | Proteger otros objetos en iron | Sí | En una cuenta iron, también reduce la prioridad de objetos ajenos del suelo. |
-| Omitir con Shift | Sí | Mantén Shift para recuperar la prioridad normal de Take. |
+| Omitir con Shift | Sí | Mantén Shift para recuperar la prioridad normal. Los demás irons siguen sin poder recoger una poción reservada tras una muerte en CoX. |
 | Marcar casillas de objetos | Sí | Dibuja el borde de las casillas con objetos de un iron. |
 | Etiquetas en el suelo | Sí | Muestra el objeto y el nombre del iron en el suelo, incluso en tus propios objetos. |
 | Dueño en el menú | Sí | Añade el nombre del iron al menú del suelo. |
 | Compartir recogidas | Sí | Envía tus recogidas confirmadas a la Party de RuneLite. |
 | Historial de recogidas | Sí | Muestra en el panel las recogidas de los miembros de la Party. |
-| Compartir objetos del iron | Sí | Avisa al grupo cuando el iron deja o retira un objeto registrado. |
+| Compartir objetos del iron | Sí | Avisa al grupo de objetos dejados a mano, suministros identificados al morir en CoX y retiradas. |
 | Sincronizar objetos del suelo | Sí | Solicita y reenvía objetos activos al entrar en el grupo o cargar una sala. |
 
 ## Apoya el proyecto

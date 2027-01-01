@@ -6,7 +6,7 @@ O Better Iron Party identifica os itens deixados por um Ironman ou Group Ironman
 
 ![O nome LoxorionIron aparece sobre o Anglerfish no chão e na opção Take do menu.](docs/images/anglerfish.png)
 
-**Exemplo no jogo.** LoxorionIron soltou o Anglerfish. O nome dele aparece sobre o peixe e ao lado de **Take** no menu do botão direito. Na conta iron de um colega com proteção ativa, **Walk here** aparece acima de **Take**.
+**Exemplo no jogo.** LoxorionIron soltou o Anglerfish. O nome dele aparece sobre o peixe e ao lado de **Take** no menu do botão direito. Na conta de um colega com proteção ativa, **Walk here** aparece acima de **Take**.
 
 ## Primeiros passos
 
@@ -21,7 +21,7 @@ Com o plugin ativo, escolha **Language / Idioma → Português**. A primeira lin
 
 ### Escolher como pegar itens
 
-Para manter a ordem habitual do menu e ver as marcações, desligue **Alterar prioridade de Take**. As preferências individuais continuam salvas. Para proteger o drop de outro iron, ligue essa opção e **Proteger itens do grupo**. Em uma conta Ironman ou Group Ironman na RuneLite Party, **Take** e o nome do item de outro jogador ficam em cinza abaixo de **Walk here**. Seus itens e contas normais mantêm a prioridade e as cores habituais. Fora da RuneLite Party, o plugin deixa o menu intacto. Com **Ignorar com Shift**, segure Shift antes de abrir o menu para recuperar a prioridade normal temporariamente.
+Na RuneLite Party, ative **Alterar prioridade de Take** e **Proteger itens do grupo**. Para ver o nome ao lado de **Take**, ligue **Dono no clique direito**. Fora da Party, o plugin deixa o menu como está.
 
 | Opção | Efeito |
 | --- | --- |
@@ -35,6 +35,32 @@ Para manter a ordem habitual do menu e ver as marcações, desligue **Alterar pr
 | Histórico de coletas | Abre o histórico no painel lateral. O botão Limpar histórico apaga a lista local. |
 
 O plugin verifica o ID e o piso do item por até três ticks após **Drop**, inclusive quando o item entra em uma pilha. Se o jogo não indicar dono, o plugin também verifica se o item saiu do espaço selecionado e se a quantidade total diminuiu no inventário. Se dois irons soltarem itens iguais no mesmo piso, os dois nomes aparecem juntos. O plugin não atribui itens a jogadores só por estarem próximos.
+
+## O que mudou na versão 1.1.1
+
+### Por que o main pegou a poção na Vespula?
+
+Um iron morreu na Vespula e um colega de conta normal (main) pegou uma das poções sem querer. O **Take** ainda aparecia primeiro para ele. A versão 1.1.0 esperava um clique em **Drop** para identificar o dono. Na morte, as poções caem automaticamente. Mesmo quando a Party sabia quem era o dono, o plugin só baixava a prioridade de **Take** para quem jogava de iron.
+
+Agora, em Chambers of Xeric (CoX), o cliente do iron compara as poções e comidas preparadas da raid que saíram do inventário com os itens que apareceram no quadrado da morte em até seis ticks. Se faltar a atualização do inventário ou do chão, o item pode ficar sem marca.
+
+### O que aparece para cada jogador
+
+Confiram a versão **1.1.1** no Plugin Hub de cada um. Todos precisam estar na mesma RuneLite Party e no mesmo mundo. O iron ativa **Compartilhar drops do iron**. Os colegas ativam **Alterar prioridade de Take** e **Proteger itens do grupo**. A proteção começa quando o aviso chega ao colega.
+
+| Quem está olhando a poção do Alex? | O que aparece no menu |
+| --- | --- |
+| Alex, único dono identificado | `Take Xeric's aid (4) [Ironman: Alex]` fica verde, acima de **Walk here** e das outras coletas. Alex pode pegar a poção com o clique esquerdo. |
+| Ben, outro iron ou Group Ironman | **Take** fica cinza abaixo de **Walk here**. Se a poção caiu na morte do Alex em CoX e o plugin confirmou o dono, o clique do Ben é cancelado até com Shift ou com a prioridade desligada. |
+| Sam, conta normal (main) | **Walk here** vem antes do **Take** cinza. Para pegar de propósito, Sam pode escolher **Take** pelo botão direito ou segurar Shift e clicar com **Ignorar com Shift** ligado. |
+
+Se Ben também morrer, ele vê os próprios itens em verde e os do Alex em cinza. Alex vê o contrário. Doses diferentes ou quadrados diferentes mostram o nome de cada dono. Se duas poções idênticas caírem no mesmo quadrado, aparece `[Ironman: Alex] [Ironman: Ben]`. O jogo não permite escolher qual cópia pegar, então o plugin pode bloquear os dois irons enquanto as duas marcas estiverem ativas.
+
+O bloqueio do clique vale só para poções identificadas na morte em CoX. Comida e itens soltos manualmente seguem a prioridade do menu. A proteção funciona no cliente de cada colega. Quem estiver fora da Party ou sem a atualização ainda pode pegar o que o jogo permitir.
+
+### E se o iron estiver correndo?
+
+Antes, o nome podia faltar quando o iron mudava de quadrado entre o clique em **Drop** e o momento em que o item aparecia. Agora o plugin confere os quadrados por onde o iron passou nos três ticks da verificação e acompanha itens iguais soltos de espaços diferentes da mochila. Os seis ticks da morte servem para identificar o drop. Depois de confirmado, o nome fica no quadrado original sem limite de tempo durante a sessão.
 
 ### Cheguei depois que o iron soltou o item
 
@@ -54,20 +80,20 @@ Se a marca sumir, confira o mundo, a party, a visibilidade do item e **Sincroniz
 
 ## Teste com duas contas
 
-Use um item barato em um piso vazio. Espere o iron aparecer na lista da Party, selecione **Drop** manualmente e fique no mesmo lugar por três ticks. Na conta normal, confira se Take mantém a cor e a posição habituais. Em outro iron da Party, confira se Take fica cinza abaixo de Walk here. Segure Shift e reabra o menu para testar a prioridade habitual. O dono pode recolher um segundo item para confirmar que o histórico ignora a devolução. Ao trocar de sala, aguarde três ticks para a solicitação de sincronização. O identificador do drop é preservado. Uma pilha de 50 flechas coletada de uma vez gera um registro.
+Use um item barato em um piso vazio. Espere o iron aparecer na lista da Party, selecione **Drop** manualmente e fique no mesmo lugar por três ticks. Na conta normal e em outro iron da Party, confira se Take fica cinza abaixo de Walk here. Segure Shift e reabra o menu para testar a prioridade habitual. O dono pode recolher um segundo item para confirmar que o histórico ignora a devolução. Ao trocar de sala, aguarde três ticks para a solicitação de sincronização. O identificador do drop é preservado. Uma pilha de 50 flechas coletada de uma vez gera um registro.
 
 ## Quando a coleta não aparece
 
 | Sintoma | Onde conferir |
 | --- | --- |
 | Some ao mudar de sala | Confira se o item ainda está visível e se o dono está conectado. Desligue e religue a sincronização nos dois clientes para solicitar uma nova leitura. |
-| Nome correto e menu fora de ordem | Verifique a prioridade de Take, a proteção do grupo e a tecla Shift. Confira também outros plugins que alteram o menu. |
+| O colega vê o nome e ainda pega sem querer | No cliente dele, confira a versão, as duas opções de prioridade e se Shift está solto. Veja se outro plugin troca a ordem do menu. |
 | Dono incorreto ou vários nomes | Separe itens iguais em pisos diferentes e repita o teste com um item por vez. |
 | Histórico vazio depois de mudar de mundo | A lista é da sessão. Trocar de mundo, sair da Party, voltar ao login ou desativar o plugin limpa a lista. |
 
 ## Dados compartilhados e privacidade
 
-A RuneLite Party informa quem enviou a mensagem. Ao soltar um item, o grupo recebe mundo, coordenadas, andar, ID do item, identificador de sessão, sinal de sincronização e atualização de remoção. Ao sincronizar, o cliente informa o mundo. A confirmação de coleta inclui o identificador do dono na Party e o do drop. A comparação do inventário é local. O plugin mantém o histórico na memória e não envia capturas de tela. Desative o compartilhamento de drops e de coletas separadamente se quiser apenas consultar o painel.
+A RuneLite Party informa quem enviou a mensagem. Ao soltar um item ou perder suprimentos confirmados por morte em CoX, o grupo recebe mundo, coordenadas, andar, ID do item, identificador do drop, indicação de poção de morte em CoX, sinal de sincronização e atualização de remoção. Ao sincronizar, o cliente informa o mundo. A confirmação de coleta inclui o identificador do dono na Party e o do drop. A comparação do inventário é local. O plugin mantém o histórico na memória e não envia capturas de tela. Desative o compartilhamento de drops e de coletas separadamente se quiser apenas consultar o painel.
 
 ## Compilar e conferir
 
@@ -80,16 +106,16 @@ Com Gradle 8 e JDK compatível com Java 11, execute `gradle clean test jar`. Abr
 | Opção | Padrão | Como funciona |
 | --- | --- | --- |
 | Idioma | English | Idioma do painel e das mensagens. |
-| Alterar prioridade de Take | Sim | Desative para manter Take na posição normal em todas as contas, inclusive iron. |
-| Proteger itens do grupo | Sim | Na conta iron dentro da Party, deixa Take em cinza abaixo de Walk here nos drops de outro iron. |
+| Alterar prioridade de Take | Sim | Desative para manter a ordem habitual dos drops comuns. A reserva de poções de morte em CoX para o dono continua valendo entre irons. |
+| Proteger itens do grupo | Sim | Prioriza seus itens de iron em verde. Mostra os itens rastreados de outro iron em cinza abaixo de Walk here, inclusive para o main. |
 | Proteger outros itens no iron | Sim | Na conta iron, também reduz a prioridade de itens de outros jogadores no chão. |
-| Ignorar com Shift | Sim | Segure Shift para restaurar a prioridade normal de Take. |
+| Ignorar com Shift | Sim | Segure Shift para restaurar a prioridade normal. Outro iron continua impedido de pegar uma poção reservada de morte em CoX. |
 | Marcar pisos dos itens | Sim | Contorna os pisos com itens deixados por um iron. |
 | Nomes no chão | Sim | Mostra o item e o nome do iron no chão, inclusive nos seus próprios drops. |
 | Dono no clique direito | Sim | Mostra o nome do iron no menu do chão. |
 | Compartilhar coletas | Sim | Envia suas coletas confirmadas aos membros da Party do RuneLite. |
 | Histórico de coletas | Sim | Mostra no painel as coletas dos membros da Party. |
-| Compartilhar drops do iron | Sim | Avisa o grupo quando o iron solta ou remove um item rastreado. |
+| Compartilhar drops do iron | Sim | Avisa a Party sobre drops manuais, suprimentos identificados na morte em CoX e remoções. |
 | Sincronizar itens no chão | Sim | Solicita e reenvia itens ativos ao entrar no grupo ou carregar uma sala. |
 
 ## Apoie o projeto
